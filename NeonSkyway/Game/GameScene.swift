@@ -81,7 +81,7 @@ final class GameScene: SKScene {
         super.init(size: size)
         scaleMode = .resizeFill
         anchorPoint = .zero
-        backgroundColor = UIColor(red: 0.05, green: 0.03, blue: 0.1, alpha: 1)
+        backgroundColor = UIColor(red: 0.95, green: 0.7, blue: 0.4, alpha: 1)
         build()
     }
 
@@ -152,7 +152,6 @@ final class GameScene: SKScene {
         car.size = CGSize(width: 32, height: 18)
         car.zPosition = 10
         world.addChild(car)
-        car.run(.repeatForever(.sequence([.scaleY(to: 0.94, duration: 0.045), .scaleY(to: 1.0, duration: 0.045)])), withKey: "wings")
         for x in [CGFloat(-15)] {
             let e = makeFlame()
             e.position = CGPoint(x: x, y: -1)
@@ -202,7 +201,7 @@ final class GameScene: SKScene {
         sinceSpawn = CGFloat(Difficulty.spacing(score: 0)) - 70
         lastGapY = nil; spawned = 0; nextPowerAt = Int.random(in: 4...6)
         car.removeAllActions(); car.zRotation = 0; car.alpha = 1
-        car.removeAllActions()
+        car.run(.repeatForever(.sequence([.scaleY(to: 0.94, duration: 0.045), .scaleY(to: 1.0, duration: 0.045)])), withKey: "wings")
         for f in flames { f.particleColorSequence = flameColors(boost: false); f.particleBirthRate = 50 }
         applySkin()
     }
