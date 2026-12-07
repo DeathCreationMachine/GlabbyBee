@@ -1,0 +1,75 @@
+name: NeonSkyway
+options:
+  bundleIdPrefix: com.khalidsaif
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+    "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"
+    TARGETED_DEVICE_FAMILY: "1"
+    SUPPORTS_MACCATALYST: NO
+    SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+    SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+    LOCALIZATION_PREFERS_STRING_CATALOGS: NO
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targets:
+  NeonSkyway:
+    type: application
+    platform: iOS
+    sources:
+      - path: NeonSkyway
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.khalidsaif.neonskyway
+        TARGETED_DEVICE_FAMILY: "1"
+        PRODUCT_NAME: NeonSkyway
+        INFOPLIST_FILE: NeonSkyway/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_PREVIEWS: YES
+  NeonSkywayTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests/UnitTests
+    dependencies:
+      - target: NeonSkyway
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.khalidsaif.neonskyway.tests
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+  NeonSkywayUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: Tests/UITests
+    dependencies:
+      - target: NeonSkyway
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.khalidsaif.neonskyway.uitests
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: NeonSkyway
+schemes:
+  NeonSkyway:
+    build:
+      targets:
+        NeonSkyway: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - name: NeonSkywayTests
+        - name: NeonSkywayUITests
+    archive:
+      config: Release

@@ -1,0 +1,24 @@
+# Xcode
+*.xcodeproj/
+xcuserdata/
+DerivedData/
+*.xcresult
+*.xcarchive
+*.ipa
+*.dSYM.zip
+*.dSYM
+build/
+# SwiftPM (Linux core tests)
+.build/
+.swiftpm/
+Package.resolved
+# Secrets
+*.p8
+*.mobileprovision
+*.p12
+.env
+# macOS
+.DS_Store
+# CI artifacts
+ci-artifacts/
+screenshots-out/
