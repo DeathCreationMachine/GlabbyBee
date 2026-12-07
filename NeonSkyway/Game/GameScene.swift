@@ -43,6 +43,8 @@ final class GameScene: SKScene {
     private var H: CGFloat = 390
     private let floorH: CGFloat = 24
     private let carX: CGFloat = 54
+    /// Circular hitbox, a bit smaller than the drawn body (~22x18 px) so grazes feel fair.
+    private let hitR: CGFloat = 7.5
     private let gravity: CGFloat = 700
     private let flapV: CGFloat = 205
     private var textures: [String: SKTexture] = [:]
@@ -148,13 +150,14 @@ final class GameScene: SKScene {
             world.addChild(f); floorTiles.append(f)
         }
 
-        car.texture = tex("car_\(session.selectedSkin)")
-        car.size = CGSize(width: 32, height: 18)
+        car.texture = tex("bee_\(session.selectedSkin)_0")
+        car.size = CGSize(width: 30, height: 27)  // 40x36 art at 0.75
+        car.anchorPoint = CGPoint(x: 20.5 / 40, y: 1 - 22.5 / 36)  // anchor = body centre
         car.zPosition = 10
         world.addChild(car)
         for x in [CGFloat(-15)] {
             let e = makeFlame()
-            e.position = CGPoint(x: x, y: -1)
+            e.position = CGPoint(x: x, y: -2)
             e.zPosition = -1
             car.addChild(e); flames.append(e)
         }
@@ -201,12 +204,16 @@ final class GameScene: SKScene {
         sinceSpawn = CGFloat(Difficulty.spacing(score: 0)) - 70
         lastGapY = nil; spawned = 0; nextPowerAt = Int.random(in: 4...6)
         car.removeAllActions(); car.zRotation = 0; car.alpha = 1
-        car.run(.repeatForever(.sequence([.scaleY(to: 0.94, duration: 0.045), .scaleY(to: 1.0, duration: 0.045)])), withKey: "wings")
         for f in flames { f.particleColorSequence = flameColors(boost: false); f.particleBirthRate = 50 }
         applySkin()
     }
 
-    func applySkin() { car.texture = tex("car_\(session.selectedSkin)") }
+    func applySkin() {
+        let id = session.selectedSkin
+        let frames = [0, 1, 2, 1].map { tex("bee_\(id)_\($0)") }
+        car.texture = frames[0]
+        car.run(.repeatForever(.animate(with: frames, timePerFrame: 0.045)), withKey: "wings")
+    }
 
     func activateBoost(seconds: CGFloat) {
         boostT = seconds
@@ -288,9 +295,9 @@ final class GameScene: SKScene {
         }
         carY += vy * dt
         if carY > H - 10 { carY = H - 10; vy = min(vy, 0) }
-        if carY - 5 < floorH {
+        if carY - hitR < floorH {
             if session.godMode || boostT > 0 || invuln > 0 {
-                carY = floorH + 5; vy = flapV * 0.7
+                carY = floorH + hitR; vy = flapV * 0.7
             } else {
                 crash(); return 0
             }
@@ -307,7 +314,7 @@ final class GameScene: SKScene {
             if p.amp > 0 { p.phase += dt * 1.4; p.gapY = p.baseGapY + sin(p.phase) * p.amp; p.layout() }
             let px = p.node.position.x
             if let pk = p.pickup, abs(px - carX) < 12, abs(p.gapY - carY) < 14 { collect(p, pk) }
-            if !p.broken, abs(px - carX) < 23, carY + 4 > p.gapY + p.gap / 2 || carY - 4 < p.gapY - p.gap / 2 {
+            if !p.broken, hits(p) {
                 hit(p)
                 if session.phase != .playing { return 0 }
             }
@@ -321,12 +328,23 @@ final class GameScene: SKScene {
         return speed
     }
 
+    /// Circle (radius hitR) vs the two stalk rectangles: half-width 11 (the flower-cap overhang is forgiven),
+    /// running from the gap edge away from the gap.
+    private func hits(_ p: Pylon) -> Bool {
+        let dx = max(0, abs(p.node.position.x - carX) - 11)
+        let top = p.gapY + p.gap / 2, bottom = p.gapY - p.gap / 2
+        let dyTop = max(0, top - carY)        // vertical distance to the top stalk
+        let dyBottom = max(0, carY - bottom)  // vertical distance to the bottom stalk
+        return hypot(dx, dyTop) < hitR || hypot(dx, dyBottom) < hitR
+    }
+
+
     private func stepDying(_ dt: CGFloat, _ raw: CGFloat) {
         dyingTime += raw
         if dyingTime > 0.45 { timeScale = 1 }
         vy -= gravity * dt
         carY += vy * dt
-        if carY < floorH + 5 { carY = floorH + 5; vy = 0; car.removeAction(forKey: "spin") }
+        if carY < floorH + hitR { carY = floorH + hitR; vy = 0; car.removeAction(forKey: "spin") }
         car.position.y = carY
         if dyingTime > 1.25 { session.finishRun() }
     }

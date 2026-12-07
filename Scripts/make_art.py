@@ -19,64 +19,22 @@ def from_ascii(rows, pal, w):
             if c != "." and c in pal: img.putpixel((x, y), pal[c])
     return img
 
-# ---------------- the bee, facing right (32 wide)
-BEE = [
-".....oo........o................",
-"....oWWo......o.o...............",
-"...oWWWWo....o.o................",
-"...oWWWWo..oo.o.oo..............",
-"....oWWwoooBBBooBBoo............",
-".....ooooBBBBBBBBBBoo...........",
-"..oooobobBBBBBBBBBBBBoo.........",
-".oBBBBobBBBBssBBBBssBBbo........",
-"oBBBBBBoBBBBssBBBssBBBbbbbo.....",
-"oBBBBBBobbBBssBBBssBBbbewbbo....",
-".oBBBBobbbBssBBBssBBbbbbepbbo...",
-"..oooooobbBssBBBssBBbbbbbbbo....",
-"....oPPPPPBssPPBssPPPPkPkbo.....",
-"....oPPPPPPssPPssPPPPkkkbbo.....",
-".....oPPPPPPsPPsPPPPPbbbbo......",
-"......ooPPPPPPPPoooobooo........",
-"........oooooooo.oololo.........",
-"..................olo...........",
-]
-SKINS = {  # body, body-shadow, stripe, pollen basket, basket-shadow
- "aurora":  ("#ffc93c", "#e39a1f", "#3a2416", "#ffd23f", "#d9941c"),   # classic gold
- "ember":   ("#ff6fb5", "#d43f86", "#5a1438", "#ffd23f", "#d9941c"),   # pink
- "mint":    ("#6fe3b0", "#33a97c", "#12402f", "#ffd23f", "#d9941c"),   # mint
- "royal":   ("#a77bff", "#6d45c9", "#2a1652", "#ffd23f", "#d9941c"),   # purple
- "phantom": ("#ff8a3d", "#d4561d", "#3d1a55", "#7fe6ff", "#3aa9d6"),   # rainbow (per-column stripes)
- "falcon":  ("#ffd23f", "#d99a12", "#4a2a0a", "#fff1b0", "#d9b84a"),   # royal, with crown
-}
-RAINBOW = ["#ff5a5a", "#ff9a3d", "#ffe14a", "#5fdc7a", "#4fb8ff", "#b06bff"]
-for sid, (b, s, st, p, ps) in SKINS.items():
-    pal = {"o": hexc("#2a1a12"), "b": hexc(b), "B": hexc(b), "s": hexc(st), "p": hexc(p), "P": hexc(p),
-           "W": hexc("#e8f6ff", 215), "w": hexc("#a9dcff", 225), "e": hexc("#ffffff"), "k": hexc("#ff8aa6"),
-           "l": hexc("#3a2416")}
-    img = from_ascii(BEE, pal, 32)
-    # lower-body shading
-    for y in range(12, 17):
-        for x in range(32):
-            if BEE[y][x] in "bB" and y >= 14: img.putpixel((x, y), hexc(s))
-    if sid == "phantom":  # rainbow stripes along the body
-        for x in range(32):
-            col = hexc(RAINBOW[(x // 2) % len(RAINBOW)])
-            for y in range(5, 17):
-                if BEE[y][x] in "bB": img.putpixel((x, y), col)
-    if sid == "falcon":
-        for y, row in enumerate(["...y.y.y...", "..yyyyyyy..", ".yyyyyyyyy.", ".oyyyyyyyo.", ".ooooooooo."]):
-            for x, c in enumerate(row):
-                if c == "y": img.putpixel((19 + x, y), hexc("#ffd23f"))
-                elif c == "o": img.putpixel((19 + x, y), hexc("#7a4a08"))
-        img.putpixel((24, 3), hexc("#ff4f7a"))
-    save(img, f"car_{sid}")
+# ---------------- the bee: Khalid's design (round chubby egg body, 3 curved stripes, googly eyes,
+# antennae with balls, veined wings, stinger), 3 wing-flap frames. Source: Scripts/bee_design.py
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from bee_design import compose, SKINS as BEE_SKINS
+for sid in BEE_SKINS:
+    for f in range(3):
+        compose(sid, f).save(os.path.join(OUT, f"bee_{sid}_{f}.png"))
+    compose(sid, 0).save(os.path.join(OUT, f"car_{sid}.png"))  # still frame for the Hive cards
 
 # ---------------- obstacles: vine-wrapped flower-stem segments 24x32 + flower-head cap 30x16
 seg = Image.new("RGBA", (24, 32)); d = ImageDraw.Draw(seg)
-d.rectangle([0, 0, 23, 31], fill=hexc("#3f7f2e"))
-d.rectangle([2, 0, 7, 31], fill=hexc("#5aa63f")); d.line([(3, 0), (3, 31)], fill=hexc("#8fd45e"))
-d.rectangle([18, 0, 23, 31], fill=hexc("#2c5e22"))
-d.line([(0, 0), (0, 31)], fill=hexc("#1c3d16")); d.line([(23, 0), (23, 31)], fill=hexc("#1c3d16"))
+d.rectangle([0, 0, 23, 31], fill=hexc("#b8762a"))
+d.rectangle([2, 0, 7, 31], fill=hexc("#d8973f")); d.line([(3, 0), (3, 31)], fill=hexc("#f2c46a"))
+d.rectangle([18, 0, 23, 31], fill=hexc("#8a5420"))
+d.line([(0, 0), (0, 31)], fill=hexc("#4a2a10")); d.line([(23, 0), (23, 31)], fill=hexc("#4a2a10"))
 # honeycomb patches on the stem
 def hexagon(cx, cy, r, fill, edge):
     pts = [(cx + r * math.cos(math.radians(60 * i + 30)), cy + r * math.sin(math.radians(60 * i + 30))) for i in range(6)]
@@ -88,9 +46,9 @@ for (cx, cy) in ((13, 6), (13, 22), (8, 14), (18, 14)):
 for y in range(32):
     x = 12 + int(round(8 * math.sin(y * math.pi / 16)))
     for dx in (0, 1):
-        if 0 < x + dx < 23: seg.putpixel((x + dx, y), hexc("#2f6b2a"))
+        if 0 < x + dx < 23: seg.putpixel((x + dx, y), hexc("#7a4a1c"))
 for (lx, ly, flip) in ((5, 9, -1), (19, 25, 1)):
-    d.polygon([(lx, ly), (lx + 4 * flip, ly - 3), (lx + 5 * flip, ly + 1)], fill=hexc("#7ccf52"), outline=hexc("#1c3d16"))
+    d.polygon([(lx, ly), (lx + 4 * flip, ly - 3), (lx + 5 * flip, ly + 1)], fill=hexc("#e0a64a"), outline=hexc("#4a2a10"))
 save(seg, "pylon_seg")
 
 cap = Image.new("RGBA", (30, 16)); d = ImageDraw.Draw(cap)
@@ -232,7 +190,7 @@ garden("near", 80, 0.8, dict(petal=["#4a2a4a", "#3e2440"], petal_edge="#2c1830",
 # ---------------- ground: garden-wall / soil strip 32x24 (tileable)
 fl = Image.new("RGBA", (32, 24)); d = ImageDraw.Draw(fl)
 d.rectangle([0, 0, 31, 4], fill=hexc("#5fa83a"))          # mossy grass top
-for x in range(0, 32, 3): d.line([(x, 0), (x + 1, 2)], fill=hexc("#8fd45e"))
+for x in range(0, 32, 3): d.line([(x, 0), (x + 1, 2)], fill=hexc("#f2c46a"))
 d.rectangle([0, 5, 31, 8], fill=hexc("#8a6a4a"))          # wall coping
 for x in range(0, 32, 8): d.line([(x, 5), (x, 8)], fill=hexc("#5e4630"))
 d.rectangle([0, 9, 31, 23], fill=hexc("#5a3a24"))         # soil
@@ -257,7 +215,7 @@ capi = Image.open(os.path.join(OUT, "pylon_cap.png")).resize((30, 16), Image.NEA
 segi = Image.open(os.path.join(OUT, "pylon_seg.png")).resize((24, 32), Image.NEAREST)
 ic.alpha_composite(segi, (50, 40)); ic.alpha_composite(capi, (47, 30))
 ic.alpha_composite(Image.open(os.path.join(OUT, "cell.png")), (44, 14))
-bee = Image.open(os.path.join(OUT, "car_aurora.png")).resize((40, 22), Image.NEAREST)
-ic.alpha_composite(bee, (4, 14))
+bee = Image.open(os.path.join(OUT, "bee_aurora_0.png")).resize((44, 40), Image.NEAREST)
+ic.alpha_composite(bee, (2, 12))
 ic.convert("RGB").resize((1024, 1024), Image.NEAREST).save(os.path.join(ICON, "AppIcon-1024.png"))
 print("art ok")

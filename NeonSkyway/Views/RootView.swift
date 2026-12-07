@@ -267,7 +267,7 @@ struct GarageView: View {
         let selected = session.selectedSkin == skin.id
         return Button { session.select(skin) } label: {
             VStack(spacing: 8) {
-                carImage(skin.id).aspectRatio(32 / 18, contentMode: .fit).frame(height: 52)
+                carImage(skin.id).aspectRatio(40 / 36, contentMode: .fit).frame(height: 60)
                     .padding(.top, 10).opacity(owned ? 1 : 0.55)
                 Text(LocalizedStringKey(skin.nameKey)).font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
                 Group {
