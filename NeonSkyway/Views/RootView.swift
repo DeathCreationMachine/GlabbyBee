@@ -97,8 +97,10 @@ struct MenuOverlay: View {
             }
             Text("menu.tip").font(.system(size: 13, weight: .medium, design: .rounded))
                 .foregroundStyle(.white.opacity(0.85)).multilineTextAlignment(.center)
-                .padding(.horizontal, 24).padding(.top, 4)
-            Spacer().frame(height: 46)
+                .padding(.horizontal, 14).padding(.vertical, 8)
+                .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 12))
+                .padding(.horizontal, 18).padding(.top, 4)
+            Spacer().frame(height: 60)
         }
     }
 }
