@@ -116,8 +116,9 @@ final class GameScene: SKScene {
         skyNight.size = dusk.size; skyNight.position = dusk.position; skyNight.zPosition = -99
         world.addChild(skyNight)
         for _ in 0..<60 {
-            let s = SKSpriteNode(color: .white, size: CGSize(width: 1, height: 1))
-            s.position = CGPoint(x: .random(in: 0...W), y: .random(in: H * 0.4...H))
+            let s = SKSpriteNode(color: UIColor(red: 1, green: 0.95, blue: 0.45, alpha: 1), size: CGSize(width: .random(in: 1...1.6), height: .random(in: 1...1.6)))
+            s.blendMode = .add
+            s.position = CGPoint(x: .random(in: 0...W), y: .random(in: H * 0.25...H))
             s.zPosition = -98
             world.addChild(s)
             stars.append((s, .random(in: 0.3...1)))
@@ -129,17 +130,17 @@ final class GameScene: SKScene {
         for (i, spec) in specs.enumerated() {
             var bodies: [SKSpriteNode] = [], lights: [SKSpriteNode] = []
             for j in 0..<(Int(W / 256) + 2) {
-                let b = sprite("city_\(spec.0)"); b.anchorPoint = .zero
+                let b = sprite("garden_\(spec.0)"); b.anchorPoint = .zero
                 b.position = CGPoint(x: CGFloat(j) * 256, y: spec.2); b.zPosition = CGFloat(-90 + i * 10)
                 b.color = .black
-                let l = sprite("city_\(spec.0)_lights"); l.anchorPoint = .zero
+                let l = sprite("garden_\(spec.0)_lights"); l.anchorPoint = .zero
                 l.position = b.position; l.zPosition = b.zPosition + 1; l.blendMode = .add
                 world.addChild(b); world.addChild(l)
                 bodies.append(b); lights.append(l)
             }
             layers.append((bodies, lights, spec.1, spec.3))
         }
-        let base = SKSpriteNode(color: UIColor(red: 0.06, green: 0.06, blue: 0.11, alpha: 1), size: CGSize(width: W, height: floorH))
+        let base = SKSpriteNode(color: UIColor(red: 0.35, green: 0.23, blue: 0.14, alpha: 1), size: CGSize(width: W, height: floorH))
         base.anchorPoint = .zero; base.zPosition = 19; world.addChild(base)
         for j in 0..<(Int(W / 32) + 2) {
             let f = sprite("floor"); f.anchorPoint = .zero
@@ -148,12 +149,13 @@ final class GameScene: SKScene {
         }
 
         car.texture = tex("car_\(session.selectedSkin)")
-        car.size = CGSize(width: 32, height: 14)
+        car.size = CGSize(width: 32, height: 18)
         car.zPosition = 10
         world.addChild(car)
-        for x in [CGFloat(-8.5), 6.5] {
+        car.run(.repeatForever(.sequence([.scaleY(to: 0.94, duration: 0.045), .scaleY(to: 1.0, duration: 0.045)])), withKey: "wings")
+        for x in [CGFloat(-15)] {
             let e = makeFlame()
-            e.position = CGPoint(x: x, y: -7)
+            e.position = CGPoint(x: x, y: -1)
             e.zPosition = -1
             car.addChild(e); flames.append(e)
         }
@@ -166,20 +168,20 @@ final class GameScene: SKScene {
 
     private func flameColors(boost: Bool) -> SKKeyframeSequence {
         let colors: [UIColor] = boost
-            ? [UIColor(red: 0.85, green: 1, blue: 1, alpha: 1), UIColor(red: 0.2, green: 0.9, blue: 1, alpha: 1), UIColor(red: 0.6, green: 0.3, blue: 1, alpha: 1)]
-            : [UIColor(red: 1, green: 0.95, blue: 0.5, alpha: 1), UIColor(red: 1, green: 0.5, blue: 0.15, alpha: 1), UIColor(red: 1, green: 0.2, blue: 0.45, alpha: 1)]
+            ? [UIColor(red: 1, green: 0.85, blue: 0.4, alpha: 1), UIColor(red: 1, green: 0.6, blue: 0.2, alpha: 1), UIColor(red: 1, green: 0.45, blue: 0.55, alpha: 1)]
+            : [UIColor(red: 1, green: 0.97, blue: 0.75, alpha: 1), UIColor(red: 1, green: 0.86, blue: 0.4, alpha: 1), UIColor(red: 0.95, green: 0.7, blue: 0.25, alpha: 1)]
         return SKKeyframeSequence(keyframeValues: colors, times: [0, 0.35, 1])
     }
 
     private func makeFlame() -> SKEmitterNode {
         let e = SKEmitterNode()
         e.particleTexture = tex("spark", pixel: false)
-        e.particleBirthRate = 50
-        e.particleLifetime = 0.3; e.particleLifetimeRange = 0.1
-        e.emissionAngle = -.pi / 2 - 0.5; e.emissionAngleRange = 0.35
+        e.particleBirthRate = 12
+        e.particleLifetime = 0.5; e.particleLifetimeRange = 0.1
+        e.emissionAngle = .pi - 0.25; e.emissionAngleRange = 0.7
         e.particleSpeed = 40; e.particleSpeedRange = 15
-        e.particleScale = 0.55; e.particleScaleSpeed = -1.4
-        e.particleAlphaSpeed = -2.6
+        e.particleScale = 0.3; e.particleScaleSpeed = -0.4
+        e.particleAlphaSpeed = -1.8
         e.particleColorBlendFactor = 1
         e.particleColorSequence = flameColors(boost: false)
         e.particleBlendMode = .add
@@ -363,7 +365,7 @@ final class GameScene: SKScene {
             pk.zPosition = 5
             let glow = sprite("glow", pixel: false)
             glow.size = CGSize(width: 30, height: 30); glow.blendMode = .add; glow.alpha = 0.55
-            glow.color = kind == .cell ? .cyan : (kind == .shield ? .purple : .orange); glow.colorBlendFactor = 1
+            glow.color = kind == .cell ? UIColor(red: 1, green: 0.7, blue: 0.2, alpha: 1) : (kind == .shield ? UIColor(red: 0.75, green: 0.92, blue: 1, alpha: 1) : UIColor(red: 1, green: 0.62, blue: 0.1, alpha: 1)); glow.colorBlendFactor = 1
             glow.zPosition = -1
             pk.addChild(glow)
             pk.run(.repeatForever(.sequence([.scale(to: 1.15, duration: 0.35), .scale(to: 0.95, duration: 0.35)])))
@@ -391,7 +393,7 @@ final class GameScene: SKScene {
         }
         let glow = sprite("glow", pixel: false)
         glow.size = CGSize(width: 44, height: 18); glow.position.y = dir * 3
-        glow.color = .cyan; glow.colorBlendFactor = 1; glow.blendMode = .add; glow.alpha = 0.45; glow.zPosition = 3
+        glow.color = UIColor(red: 1, green: 0.8, blue: 0.35, alpha: 1); glow.colorBlendFactor = 1; glow.blendMode = .add; glow.alpha = 0.4; glow.zPosition = 3
         part.addChild(glow)
         let a = CGFloat.random(in: 0.05...0.12)
         beams.run(.repeatForever(.sequence([.fadeAlpha(to: 0.45, duration: a), .fadeAlpha(to: 1, duration: 0.1),
@@ -405,7 +407,7 @@ final class GameScene: SKScene {
         if boostT <= 0, !p.broken, abs(carY - p.gapY) < 7 {
             points += 1
             session.perfects += 1
-            popup(String(localized: "fx.perfect"), at: CGPoint(x: carX, y: carY + 14), color: UIColor(red: 1, green: 0.3, blue: 0.85, alpha: 1))
+            popup(String(localized: "fx.perfect"), at: CGPoint(x: carX, y: carY + 14), color: UIColor(red: 1, green: 0.45, blue: 0.7, alpha: 1))
             SoundFX.shared.play("perfect", volume: 0.7)
             Haptics.impact(.medium, 0.6)
         } else {
@@ -422,18 +424,18 @@ final class GameScene: SKScene {
             session.cellsRun += 1
             SoundFX.shared.play("cell", volume: 0.7)
             Haptics.impact(.soft, 0.6)
-            burst(at: at, color: .cyan, count: 18)
-            popup("+1 ⚡", at: CGPoint(x: at.x, y: at.y + 12), color: .cyan)
+            burst(at: at, color: UIColor(red: 1, green: 0.72, blue: 0.2, alpha: 1), count: 18)
+            popup("+1 🍯", at: CGPoint(x: at.x, y: at.y + 12), color: UIColor(red: 1, green: 0.82, blue: 0.3, alpha: 1))
         case .shield:
             shield = true; session.shieldOn = true
             bubble.run(.fadeAlpha(to: 0.9, duration: 0.15))
             SoundFX.shared.play("shield")
             Haptics.impact(.medium)
-            burst(at: at, color: .purple, count: 26)
+            burst(at: at, color: UIColor(red: 0.8, green: 0.93, blue: 1, alpha: 1), count: 26)
             popup(String(localized: "fx.shield"), at: CGPoint(x: at.x, y: at.y + 14), color: UIColor(red: 0.75, green: 0.6, blue: 1, alpha: 1))
         case .boost:
             activateBoost(seconds: 2.5)
-            burst(at: at, color: .orange, count: 26)
+            burst(at: at, color: UIColor(red: 1, green: 0.62, blue: 0.1, alpha: 1), count: 26)
             popup(String(localized: "fx.boost"), at: CGPoint(x: at.x, y: at.y + 14), color: .orange)
         case nil: break
         }
@@ -447,7 +449,7 @@ final class GameScene: SKScene {
         } else if shield {
             shield = false; session.shieldOn = false
             bubble.run(.fadeOut(withDuration: 0.1))
-            burst(at: car.position, color: .purple, count: 40)
+            burst(at: car.position, color: UIColor(red: 0.8, green: 0.93, blue: 1, alpha: 1), count: 40)
             shatter(p); invuln = 1.0
             SoundFX.shared.play("pop"); Haptics.impact(.heavy, 0.8); shake(3.5, 0.25)
             popup(String(localized: "fx.saved"), at: CGPoint(x: carX, y: carY + 16), color: UIColor(red: 0.75, green: 0.6, blue: 1, alpha: 1))
@@ -459,8 +461,8 @@ final class GameScene: SKScene {
     private func shatter(_ p: Pylon) {
         p.broken = true
         let x = p.node.position.x
-        burst(at: CGPoint(x: x, y: p.gapY + p.gap / 2), color: .cyan, count: 30)
-        burst(at: CGPoint(x: x, y: p.gapY - p.gap / 2), color: .cyan, count: 30)
+        burst(at: CGPoint(x: x, y: p.gapY + p.gap / 2), color: UIColor(red: 1, green: 0.8, blue: 0.3, alpha: 1), count: 30)
+        burst(at: CGPoint(x: x, y: p.gapY - p.gap / 2), color: UIColor(red: 1, green: 0.8, blue: 0.3, alpha: 1), count: 30)
         p.top.run(.group([.moveBy(x: 0, y: 50, duration: 0.4), .fadeOut(withDuration: 0.4)]))
         p.bottom.run(.group([.moveBy(x: 0, y: -50, duration: 0.4), .fadeOut(withDuration: 0.4)]))
     }
@@ -469,7 +471,7 @@ final class GameScene: SKScene {
         session.crashed()
         SoundFX.shared.play("crash")
         Haptics.impact(.heavy)
-        burst(at: car.position, color: .orange, count: 90, speed: 90)
+        burst(at: car.position, color: UIColor(red: 1, green: 0.75, blue: 0.25, alpha: 1), count: 90, speed: 90)
         burst(at: car.position, color: .white, count: 30, speed: 50)
         shake(6, 0.5)
         timeScale = 0.35
@@ -498,7 +500,7 @@ final class GameScene: SKScene {
     }
 
     private func speedLine() {
-        let s = SKSpriteNode(color: UIColor(white: 1, alpha: 0.7), size: CGSize(width: .random(in: 10...24), height: 1))
+        let s = SKSpriteNode(color: UIColor(red: 1, green: 0.85, blue: 0.4, alpha: 0.8), size: CGSize(width: .random(in: 3...7), height: 2))
         s.position = CGPoint(x: W + 15, y: .random(in: floorH + 4...H)); s.zPosition = 8; s.blendMode = .add
         world.addChild(s)
         s.run(.sequence([.moveBy(x: -W - 50, y: 0, duration: 0.28), .removeFromParent()]))
@@ -532,15 +534,15 @@ final class GameScene: SKScene {
         let night = CGFloat(Difficulty.night(progress: Double(progress)))
         skyNight.alpha = night
         sun.position = CGPoint(x: W * 0.68, y: floorH + 78 - night * 100)
-        sun.alpha = 1 - night * 0.9
+        sun.alpha = 1 - night * 0.75
         moon.position = CGPoint(x: W * 0.24, y: H * 0.6 + (1 - night) * 60)
         moon.alpha = night
-        for (s, tw) in stars { s.alpha = night * tw * (0.7 + 0.3 * sin(clock * 2 + tw * 9)) }
+        for (s, tw) in stars { s.alpha = (0.15 + 0.85 * night) * tw * (0.6 + 0.4 * sin(clock * 3 + tw * 9)) }
         for layer in layers {
             let off = (distance * layer.factor).truncatingRemainder(dividingBy: 256)
             for (i, b) in layer.body.enumerated() {
                 b.position.x = CGFloat(i) * 256 - off
-                b.colorBlendFactor = night * 0.3
+                b.colorBlendFactor = night * 0.45
                 layer.lights[i].position.x = b.position.x
                 layer.lights[i].alpha = layer.lightMin + (1 - layer.lightMin) * night
             }
@@ -551,8 +553,8 @@ final class GameScene: SKScene {
         if session.phase != .dying {
             let boost: CGFloat = boostT > 0 ? 180 : 0
             for f in flames {
-                f.particleBirthRate = 45 + 230 * flameKick + boost
-                f.particleSpeed = 35 + 55 * flameKick + boost * 0.3
+                f.particleBirthRate = 12 + 90 * flameKick + boost * 0.6
+                f.particleSpeed = 25 + 30 * flameKick + boost * 0.3
             }
         }
     }

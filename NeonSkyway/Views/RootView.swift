@@ -1,11 +1,11 @@
 import SpriteKit
 import SwiftUI
 
-enum Neon {
-    static let pink = Color(red: 1, green: 0.25, blue: 0.84)
-    static let cyan = Color(red: 0.2, green: 0.95, blue: 1)
+enum Neon { // honey & blossom palette (kept the old name to avoid churn)
+    static let pink = Color(red: 0.95, green: 0.38, blue: 0.55)
+    static let cyan = Color(red: 1, green: 0.78, blue: 0.25)
     static let gold = Color(red: 1, green: 0.8, blue: 0.2)
-    static let violet = Color(red: 0.55, green: 0.36, blue: 1)
+    static let violet = Color(red: 0.85, green: 0.45, blue: 0.15)
     static func font(_ size: CGFloat) -> Font { .system(size: size, weight: .black, design: .rounded) }
 }
 
@@ -83,13 +83,13 @@ struct MenuOverlay: View {
                 .foregroundStyle(.white.opacity(0.9)).multilineTextAlignment(.center).padding(.horizontal, 30)
             HStack(spacing: 12) {
                 StatChip(icon: "trophy.fill", label: "menu.best", value: session.best, color: Neon.gold)
-                StatChip(icon: "bolt.fill", label: "menu.cells", value: session.garage.cells, color: Neon.cyan)
+                StatChip(icon: "drop.fill", label: "menu.cells", value: session.garage.cells, color: Neon.cyan)
             }
             Spacer()
             NeonButton(title: "menu.play", icon: "play.fill", big: true) { session.start() }
                 .accessibilityIdentifier("playButton")
             HStack(spacing: 12) {
-                NeonButton(title: "menu.garage", icon: "car.side.fill", colors: [Neon.cyan.opacity(0.8), Neon.violet]) { session.showGarage = true }
+                NeonButton(title: "menu.garage", icon: "hexagon.fill", colors: [Neon.cyan.opacity(0.8), Neon.violet]) { session.showGarage = true }
                     .accessibilityIdentifier("garageButton")
                 ToggleIcon(on: $session.soundOn, onIcon: "speaker.wave.2.fill", offIcon: "speaker.slash.fill", label: "settings.sound")
                 ToggleIcon(on: $session.musicOn, onIcon: "music.note", offIcon: "music.note.list", label: "settings.music")
@@ -148,8 +148,8 @@ struct HUDView: View {
                 .animation(.snappy, value: session.score)
                 .accessibilityIdentifier("hudScore")
             HStack(spacing: 10) {
-                Label("\(session.cellsRun)", systemImage: "bolt.fill").foregroundStyle(Neon.cyan)
-                if session.shieldOn { Image(systemName: "shield.lefthalf.filled").foregroundStyle(Neon.violet) }
+                Label("\(session.cellsRun)", systemImage: "drop.fill").foregroundStyle(Neon.cyan)
+                if session.shieldOn { Image(systemName: "circle.circle").foregroundStyle(Neon.violet) }
                 if session.boostLeft > 0 {
                     Capsule().fill(.white.opacity(0.2)).frame(width: 70, height: 8)
                         .overlay(alignment: .leading) { Capsule().fill(Color.orange).frame(width: 70 * session.boostLeft, height: 8) }
@@ -193,18 +193,18 @@ struct GameOverView: View {
                 }
                 HStack(spacing: 10) {
                     OverStat(icon: "trophy.fill", label: "over.best", value: "\(session.best)", color: Neon.gold)
-                    OverStat(icon: "bolt.fill", label: "over.cells", value: "+\(session.cellsRun)", color: Neon.cyan)
+                    OverStat(icon: "drop.fill", label: "over.cells", value: "+\(session.cellsRun)", color: Neon.cyan)
                     OverStat(icon: "sparkles", label: "over.perfects", value: "\(session.perfects)", color: Neon.pink)
                 }
                 NeonButton(title: "over.retry", icon: "arrow.clockwise", big: true) { session.start() }
                     .accessibilityIdentifier("retryButton").padding(.top, 6)
                 HStack(spacing: 12) {
-                    NeonButton(title: "menu.garage", icon: "car.side.fill", colors: [Neon.cyan.opacity(0.8), Neon.violet]) { session.showGarage = true }
+                    NeonButton(title: "menu.garage", icon: "hexagon.fill", colors: [Neon.cyan.opacity(0.8), Neon.violet]) { session.showGarage = true }
                     NeonButton(title: "over.menu", icon: "house.fill", colors: [Color.gray.opacity(0.7), Color.black.opacity(0.7)]) { session.goToMenu() }
                 }
             }
             .padding(24)
-            .background(RoundedRectangle(cornerRadius: 28).fill(Color(red: 0.07, green: 0.04, blue: 0.16).opacity(0.92)))
+            .background(RoundedRectangle(cornerRadius: 28).fill(Color(red: 0.2, green: 0.11, blue: 0.06).opacity(0.92)))
             .overlay(RoundedRectangle(cornerRadius: 28).stroke(LinearGradient(colors: [Neon.pink, Neon.cyan], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 3))
             .shadow(color: Neon.pink.opacity(0.5), radius: 24)
             .padding(.horizontal, 22)
@@ -245,7 +245,7 @@ struct GarageView: View {
             HStack {
                 Text("garage.title").font(Neon.font(30)).foregroundStyle(.white)
                 Spacer()
-                StatChip(icon: "bolt.fill", label: "menu.cells", value: session.garage.cells, color: Neon.cyan)
+                StatChip(icon: "drop.fill", label: "menu.cells", value: session.garage.cells, color: Neon.cyan)
             }
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 14) {
@@ -258,7 +258,7 @@ struct GarageView: View {
             NeonButton(title: "garage.done", colors: [Neon.cyan.opacity(0.8), Neon.violet]) { dismiss() }
         }
         .padding(20)
-        .background(LinearGradient(colors: [Color(red: 0.1, green: 0.05, blue: 0.25), Color(red: 0.02, green: 0.02, blue: 0.08)], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
+        .background(LinearGradient(colors: [Color(red: 0.32, green: 0.18, blue: 0.08), Color(red: 0.12, green: 0.06, blue: 0.03)], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
         .presentationDetents([.large])
     }
 
@@ -267,13 +267,13 @@ struct GarageView: View {
         let selected = session.selectedSkin == skin.id
         return Button { session.select(skin) } label: {
             VStack(spacing: 8) {
-                carImage(skin.id).aspectRatio(32 / 14, contentMode: .fit).frame(height: 52)
+                carImage(skin.id).aspectRatio(32 / 18, contentMode: .fit).frame(height: 52)
                     .padding(.top, 10).opacity(owned ? 1 : 0.55)
                 Text(LocalizedStringKey(skin.nameKey)).font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
                 Group {
                     if selected { Label("garage.equipped", systemImage: "checkmark.circle.fill").foregroundStyle(Neon.cyan) }
                     else if owned { Text("garage.equip").foregroundStyle(.white.opacity(0.8)) }
-                    else { Label("\(skin.cost)", systemImage: session.garage.cells >= skin.cost ? "bolt.fill" : "lock.fill").foregroundStyle(Neon.gold) }
+                    else { Label("\(skin.cost)", systemImage: session.garage.cells >= skin.cost ? "drop.fill" : "lock.fill").foregroundStyle(Neon.gold) }
                 }
                 .font(.system(size: 14, weight: .heavy, design: .rounded))
                 .padding(.bottom, 10)

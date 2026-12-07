@@ -1,56 +1,80 @@
 #!/usr/bin/env python3
-"""Synthesizes all Neon Skyway SFX and the music loop from math (numpy). No samples, no third-party audio."""
+"""Synthesizes all Glabby Bee SFX and the music loop from math (numpy). No samples, no third-party audio."""
 import numpy as np, wave, os, subprocess
 SR = 22050
 OUT = os.path.join(os.path.dirname(__file__), "..", "NeonSkyway", "Resources", "Audio")
 os.makedirs(OUT, exist_ok=True)
-rng = np.random.default_rng(3)
+rng = np.random.default_rng(5)
 def t(d): return np.arange(int(SR * d)) / SR
 def env(n, a=0.005, r=0.1):
     e = np.ones(n); ai = max(1, int(a * SR)); e[:ai] = np.linspace(0, 1, ai)
     ri = min(n, int(r * SR)); e[-ri:] *= np.linspace(1, 0, ri) ** 2; return e
-def sq(f, x, duty=0.5): return np.where((np.cumsum(f / SR * np.ones_like(x)) % 1) < duty, 1.0, -1.0)
-def sweep(f0, f1, d, kind="sq"):
-    x = t(d); f = np.linspace(f0, f1, len(x)); ph = np.cumsum(f) / SR
-    return (np.where(ph % 1 < .5, 1., -1.) if kind == "sq" else np.sin(2 * np.pi * ph)), x
+def buzz(f0, f1, d, wobble=28, depth=0.35):
+    """Wing-flap buzz: sawtooth whose pitch is wobbled by a wing-beat LFO."""
+    x = t(d); f = np.linspace(f0, f1, len(x)) * (1 + depth * np.sin(2 * np.pi * wobble * x))
+    ph = np.cumsum(f) / SR
+    saw = 2 * (ph % 1) - 1
+    return saw * (0.6 + 0.4 * np.sin(2 * np.pi * wobble * x) ** 2), x
+def tone(f, d, kind="pluck"):
+    x = t(d); y = np.sin(2 * np.pi * f * x) + 0.4 * np.sin(4 * np.pi * f * x) + 0.15 * np.sin(6 * np.pi * f * x)
+    return y * np.exp(-x * (9 if kind == "pluck" else 3))
+def marimba(f, d):
+    x = t(d); return (np.sin(2 * np.pi * f * x) + 0.25 * np.sin(2 * np.pi * f * 3.9 * x) * np.exp(-x * 30)) * np.exp(-x * 7)
+# ---- SFX
+
 def write(name, y, vol=0.6):
     y = np.clip(y / (np.max(np.abs(y)) + 1e-9) * vol, -1, 1)
     p = os.path.join(OUT, name + ".wav")
     with wave.open(p, "w") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((y * 32767).astype(np.int16).tobytes())
     return p
-# SFX
-y, x = sweep(180, 520, 0.12, "sin"); n = rng.uniform(-1, 1, len(x)) * np.exp(-x * 30)
-write("thrust", (y * 0.6 + n * 0.5) * env(len(x), .002, .08), .45)
-a, _ = sweep(880, 880, .06); b, _ = sweep(1320, 1320, .1); write("cell", np.concatenate([a * env(len(a), .001, .03), b * env(len(b), .001, .09)]), .35)
-y, x = sweep(300, 1200, .35, "sin"); write("shield", (y + .3 * np.sin(2 * np.pi * 6 * x) * y) * env(len(x), .01, .2), .5)
-y, x = sweep(120, 900, .5); write("boost", y * env(len(x), .01, .25) + rng.uniform(-.4, .4, len(x)) * env(len(x), .01, .4), .45)
-x = t(.7); noise = rng.uniform(-1, 1, len(x)); boom = np.sin(2 * np.pi * np.cumsum(np.linspace(140, 35, len(x))) / SR)
-write("crash", (noise * np.exp(-x * 6) + boom * np.exp(-x * 4)) , .8)
-seq = [523, 659, 784, 1047]; write("perfect", np.concatenate([sq(f, t(.055)) * env(int(SR * .055), .001, .03) for f in seq]), .3)
-y, x = sweep(600, 900, .05); write("tap", y * env(len(x), .001, .04), .3)
-y, x = sweep(700, 200, .3, "sin"); write("pop", y * env(len(x), .001, .25) + rng.uniform(-.3, .3, len(x)) * np.exp(-x * 20), .5)
-y = np.concatenate([sq(f, t(.09), .25) * env(int(SR * .09), .002, .06) for f in (523, 659, 784, 1047, 1319)]); write("newbest", y, .35)
-# Music: 110 bpm synthwave, Am F C G, 8 bars
-bpm = 110; beat = 60 / bpm; bar = beat * 4; total = bar * 8; N = int(SR * total); mix = np.zeros(N)
+# Flap: short buzzy wing beat with an upward lift
+y, x = buzz(150, 230, 0.15, 36, 0.3); write("thrust", y * env(len(x), .004, .09), .4)
+# Honey drop: sticky "bloop" + sparkle
+x = t(.22); f = 500 + 700 * np.exp(-x * 25); ph = np.cumsum(f) / SR
+bloop = np.sin(2 * np.pi * ph) * np.exp(-x * 12)
+write("cell", bloop + 0.35 * tone(2100, .22) * np.exp(-x * 6), .45)
+# Bubble shield: soft shimmering bubble
+x = t(.4); f = 700 + 500 * x / .4 + 40 * np.sin(2 * np.pi * 9 * x)
+write("shield", np.sin(2 * np.pi * np.cumsum(f) / SR) * env(len(x), .02, .25), .4)
+# Nectar rush: rising buzz zoom
+y, x = buzz(120, 420, .6, 30, 0.25); write("boost", y * env(len(x), .03, .25), .45)
+# Crash: soft thud in flowers + falling buzz
+x = t(.6); thud = np.sin(2 * np.pi * np.cumsum(np.linspace(160, 50, len(x))) / SR) * np.exp(-x * 9)
+fall, _ = buzz(260, 90, .6, 22, 0.4)
+write("crash", thud * 1.2 + fall * 0.5 * np.exp(-x * 3) + rng.uniform(-.25, .25, len(x)) * np.exp(-x * 25), .7)
+# Perfect: bright marimba arpeggio (C E G C)
+write("perfect", np.concatenate([marimba(f, .07) for f in (1047, 1319, 1568)] + [marimba(2093, .16)]), .4)
+# UI tap: tiny wood tick
+x = t(.04); write("tap", np.sin(2 * np.pi * 1400 * x) * np.exp(-x * 80), .3)
+# Pop: bubble pop
+x = t(.18); f = 900 - 500 * x / .18
+write("pop", np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-x * 22), .5)
+# New best: happy ukulele-ish phrase
+write("newbest", np.concatenate([tone(f, .11) for f in (784, 988, 1175, 1568)] + [tone(1976, .35)]), .45)
+# ---- Music: sunny 124 bpm garden groove in C major, 8 bars, ukulele-style plucks + glockenspiel + buzz bass
+bpm = 124; beat = 60 / bpm; bar = beat * 4; total = bar * 8; N = int(SR * total); mix = np.zeros(N)
 def add(sig, start):
     s = int(start * SR); e = min(N, s + len(sig)); mix[s:e] += sig[:e - s]
-chords = [(57, [69, 72, 76]), (53, [65, 69, 72]), (48, [64, 67, 72]), (55, [67, 71, 74])] * 2
 mid = lambda m: 440 * 2 ** ((m - 69) / 12)
-for i, (root, notes) in enumerate(chords):
+prog = [(48, [60, 64, 67]), (53, [60, 65, 69]), (57, [60, 64, 69]), (55, [59, 62, 67])] * 2  # C F Am G
+for i, (root, notes) in enumerate(prog):
     b0 = i * bar
-    for k in range(8):  # driving 8th bass
-        f = mid(root - 12 + (12 if k % 2 else 0)); d = beat / 2; x = t(d)
-        saw = 2 * ((f * x) % 1) - 1; add(saw * env(len(x), .003, .08) * .35, b0 + k * d)
-    x = t(bar); pad = sum(np.sin(2 * np.pi * mid(m) * x) + .3 * np.sin(2 * np.pi * mid(m) * 1.005 * x) for m in notes)
-    add(pad * env(len(x), .3, .4) * .09, b0)
-    for k in range(16):  # arp 16ths
-        m = notes[k % 3] + (12 if (k // 3) % 2 else 0); d = beat / 4; x = t(d)
-        add(sq(mid(m), x, .25) * env(len(x), .002, .05) * .07, b0 + k * d)
-    for k in range(4):
-        x = t(.25); kick = np.sin(2 * np.pi * np.cumsum(np.linspace(120, 40, len(x))) / SR) * np.exp(-x * 14); add(kick * .7, b0 + k * beat)
-        if k % 2: x = t(.18); add(rng.uniform(-1, 1, len(x)) * np.exp(-x * 22) * .3, b0 + k * beat)
-        x = t(.04); add(rng.uniform(-1, 1, len(x)) * np.exp(-x * 90) * .12, b0 + k * beat + beat / 2)
+    for k in range(8):  # bouncy bass: root, fifth
+        f = mid(root + (7 if k % 2 else 0)); d = beat / 2; x = t(d)
+        add((np.sin(2 * np.pi * f * x) + .3 * np.sin(4 * np.pi * f * x)) * np.exp(-x * 8) * .5, b0 + k * d)
+    strum = [0, .5, 1.5, 2, 2.5, 3.5]  # ukulele skank
+    for k in strum:
+        for m in notes: add(tone(mid(m + 12), .25) * .12, b0 + k * beat)
+    for k in (1, 3):  # soft clap
+        x = t(.1); add(rng.uniform(-1, 1, len(x)) * np.exp(-x * 35) * .18, b0 + k * beat)
+    for k in range(4):  # kick
+        x = t(.18); add(np.sin(2 * np.pi * np.cumsum(np.linspace(110, 45, len(x))) / SR) * np.exp(-x * 16) * .5, b0 + k * beat)
+    for k in range(8):  # shaker
+        x = t(.05); add(rng.uniform(-1, 1, len(x)) * np.exp(-x * 70) * .06, b0 + k * beat / 2)
+melody = [72, 76, 79, 76, 74, 77, 81, 77, 72, 76, 81, 79, 74, 71, 74, 79]  # glockenspiel, one note per half-beat-ish
+for j, m in enumerate(melody):
+    add(marimba(mid(m + 12), .4) * .22, j * beat / 2 * 2)
 p = write("music", mix, .55)
 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", p, "-c:a", "aac", "-b:a", "64k", p.replace(".wav", ".m4a")], check=True)
 os.remove(p); print("audio ok")

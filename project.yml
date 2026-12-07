@@ -28,7 +28,7 @@ targets:
       - path: NeonSkyway
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.khalidsaif.neonskyway
+        PRODUCT_BUNDLE_IDENTIFIER: com.khalidsaif.glabbybee
         TARGETED_DEVICE_FAMILY: "1"
         PRODUCT_NAME: NeonSkyway
         INFOPLIST_FILE: NeonSkyway/Info.plist
@@ -43,7 +43,7 @@ targets:
       - target: NeonSkyway
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.khalidsaif.neonskyway.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.khalidsaif.glabbybee.tests
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
   NeonSkywayUITests:
@@ -55,7 +55,7 @@ targets:
       - target: NeonSkyway
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.khalidsaif.neonskyway.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: com.khalidsaif.glabbybee.uitests
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: NeonSkyway
