@@ -1,0 +1,34 @@
+name: Smoke
+on: workflow_dispatch
+jobs:
+  smoke:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: |
+          latest=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1 || true)
+          if [ -n "$latest" ]; then sudo xcode-select -s "$latest"; fi
+      - name: Install XcodeGen
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.44.1/xcodegen.zip
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/xcodegen"
+          echo "$RUNNER_TEMP/xcodegen/xcodegen/bin" >> "$GITHUB_PATH"
+      - run: xcodegen generate
+      - name: Pick simulator
+        id: sim
+        run: python3 Scripts/pick_simulator.py "iPhone 17 Pro Max" "iPhone 16 Pro Max" >> "$GITHUB_OUTPUT"
+      - name: Build Release for simulator
+        run: |
+          set -o pipefail
+          xcodebuild build -project NeonSkyway.xcodeproj -scheme NeonSkyway -configuration Release \
+            -destination "id=${{ steps.sim.outputs.id }}" -derivedDataPath DerivedData \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+            2>&1 | tee build.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" build.log
+      - name: Launch smoke test (Release)
+        run: Scripts/smoke_launch.sh "${{ steps.sim.outputs.id }}" DerivedData/Build/Products/Release-iphonesimulator/GlabbyBee.app 12 2>&1 | tee smoke.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: smoke, path: "smoke.log\nsmoke-out" }
