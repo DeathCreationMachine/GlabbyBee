@@ -191,6 +191,19 @@ final class GameScene: SKScene {
         return e
     }
 
+    // MARK: - Ads
+
+    /// Freeze the scene while a full-screen ad is up.
+    func pauseForAd() { isPaused = true }
+
+    /// Always called when an ad attempt ends (completed, skipped, failed, no fill, timeout): the scene must render again.
+    func resumeAfterAd() {
+        isPaused = false
+        view?.isPaused = false
+        lastTime = 0        // avoid a huge dt on the first frame back
+        view?.setNeedsDisplay()
+    }
+
     // MARK: - Run control
 
     func resetRun(continuing: Bool = false) {

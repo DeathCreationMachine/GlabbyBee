@@ -16,6 +16,7 @@ func carImage(_ id: String) -> Image {
 struct RootView: View {
     @State private var session = GameSession()
     @State private var scene: GameScene?
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         GeometryReader { geo in
@@ -35,6 +36,10 @@ struct RootView: View {
         }
         .ignoresSafeArea()
         .statusBarHidden()
+        .onChange(of: scenePhase) { _, phase in
+            // Safety net: returning from a full-screen ad (or the background) must never leave the scene paused.
+            if phase == .active, !Ads.shared.flow.inFlight { scene?.resumeAfterAd() }
+        }
         .sheet(isPresented: $session.showGarage) { GarageView(session: session) }
     }
 

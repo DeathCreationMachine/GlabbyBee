@@ -9,10 +9,12 @@ enum MonetizationConfig {
     static let unityGameID = "800494684"
     static let bannerPlacement = "Banner_iOS"
     static let interstitialPlacement = "Interstitial_iOS"
+    /// Test ads: always in Debug; in other builds only when launched with `-adsTestMode YES`.
+    /// Production ads in Release / TestFlight / App Store otherwise.
     #if DEBUG
-    static let unityTestMode = true     // test ads in Debug only
+    static let unityTestMode = true
     #else
-    static let unityTestMode = false    // production ads in Release / TestFlight / App Store
+    static var unityTestMode: Bool { UserDefaults.standard.bool(forKey: "adsTestMode") }
     #endif
     static let interstitialEveryNGameOvers = 3
     static let interstitialMinSeconds: TimeInterval = 90                      // frequency cap
@@ -92,15 +94,76 @@ final class Store {
 
 // MARK: - Unity Ads
 
+/// Decides whether an interstitial may be shown, and guarantees the game is restored afterwards.
+/// Pure logic (no Unity types) so it can be unit-tested with a simulated ad failure.
+@MainActor
+final class AdFlow {
+    enum Outcome: Equatable { case completed, failed, timedOut, cancelled }
+    static let showTimeout: Duration = .seconds(3)
+
+    /// Called when an ad is about to cover the game (pause the scene / audio).
+    var onWillShow: () -> Void = {}
+    /// Called exactly once per ad attempt, whatever happened (unpause, remove overlays, preload next ad).
+    var onRestore: (Outcome) -> Void = { _ in }
+    var timeout: Duration = AdFlow.showTimeout
+    private(set) var inFlight = false
+    private(set) var started = false
+    private var watchdog: Task<Void, Never>?
+
+    /// Returns false (and does nothing) if an ad is already in flight.
+    func begin() -> Bool {
+        guard !inFlight else { return false }
+        inFlight = true; started = false
+        onWillShow()
+        watchdog = Task { [weak self] in
+            guard let timeout = self?.timeout else { return }
+            try? await Task.sleep(for: timeout)
+            guard !Task.isCancelled else { return }
+            // The ad never started within the timeout (no fill / blank ad view): give the game back.
+            if let self, !self.started { self.finish(.timedOut) }
+        }
+        return true
+    }
+
+    func adStarted() { started = true; watchdog?.cancel() }
+    func adCompleted() { finish(.completed) }
+    func adFailed() { finish(.failed) }
+
+    func finish(_ outcome: Outcome) {
+        guard inFlight else { return }
+        inFlight = false; started = false
+        watchdog?.cancel(); watchdog = nil
+        onRestore(outcome)
+    }
+}
+
 @MainActor
 final class Ads: NSObject, UADSInterstitialShowDelegate {
     static let shared = Ads()
     private(set) var started = false
     private(set) var ready = false
     private var interstitial: UADSInterstitialAd?
+    private var loadingInterstitial = false
     private var gameOvers = 0
     private var lastShown = Date.distantPast
+    private var coveredBy: UIViewController?     // what was presented before our ad (e.g. the garage sheet)
     var disabled = false
+    let flow = AdFlow()
+
+    /// The game scene to pause while an ad is up. Set by RootView / GameSession.
+    weak var session: GameSession?
+
+    override init() {
+        super.init()
+        flow.onWillShow = { [weak self] in self?.session?.scene?.pauseForAd() }
+        flow.onRestore = { [weak self] outcome in
+            guard let self else { return }
+            self.dismissStrayAdController()
+            self.session?.scene?.resumeAfterAd()
+            self.session?.adFinished()
+            self.loadInterstitial()    // preload the next one
+        }
+    }
 
     /// ATT prompt first (Unity: request ATT before initializing), then initialize the SDK. Safe to call more than once.
     func startIfNeeded() {
@@ -134,40 +197,65 @@ final class Ads: NSObject, UADSInterstitialShowDelegate {
         }
     }
 
+    /// Loads the next interstitial. A failed / no-fill load just leaves `interstitial` nil, so nothing is ever shown.
     func loadInterstitial() {
-        guard !disabled, ready else { return }
+        guard !disabled, ready, interstitial == nil, !loadingInterstitial else { return }
+        loadingInterstitial = true
         let config = UADSLoadConfigurationBuilder(placementId: MonetizationConfig.interstitialPlacement).build()
-        UADSInterstitialAd.load(config) { @Sendable ad, _ in
+        UADSInterstitialAd.load(config) { @Sendable ad, error in
             let box = UncheckedBox(value: ad)  // the SDK calls back on the main thread
-            MainActor.assumeIsolated { Ads.shared.interstitial = box.value }
+            let failed = error != nil
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    Ads.shared.loadingInterstitial = false
+                    Ads.shared.interstitial = failed ? nil : box.value
+                }
+            }
         }
     }
 
     /// Called on every game over; shows an interstitial on every Nth one, respecting the time cap.
+    /// Only ever shows an ad that is already loaded; otherwise the game over screen simply stays up.
     func gameOver(noAds: Bool) {
-        guard !disabled, !noAds else { return }
+        guard !disabled, !noAds, ready else { return }
         gameOvers += 1
         guard gameOvers % MonetizationConfig.interstitialEveryNGameOvers == 0,
-              Date().timeIntervalSince(lastShown) > MonetizationConfig.interstitialMinSeconds,
-              let ad = interstitial, let root = Ads.rootViewController() else { return }
+              Date().timeIntervalSince(lastShown) > MonetizationConfig.interstitialMinSeconds else { return }
+        guard let ad = interstitial else { loadInterstitial(); return }          // not loaded -> skip, try to load for next time
+        // The player may already have tapped Play / Menu during the 0.7 s delay: don't cover live gameplay.
+        guard session?.phase == .over, UIApplication.shared.applicationState == .active,
+              let top = Ads.topViewController() else { return }
+        guard flow.begin() else { return }
         lastShown = Date()
         interstitial = nil
-        ad.show(UADSShowConfigurationBuilder().with(viewController: root).build(), delegate: self)
+        coveredBy = top
+        ad.show(UADSShowConfigurationBuilder().with(viewController: top).build(), delegate: self)
     }
 
-    nonisolated func showDidStart(_ unityAd: UADSInterstitialAd) {}
+    /// If Unity left a blank full-screen controller up (no fill / failed show), take it down.
+    private func dismissStrayAdController() {
+        guard let top = Ads.topViewController(), let base = coveredBy, top !== base else { coveredBy = nil; return }
+        coveredBy = nil
+        top.dismiss(animated: false)
+    }
+
+    nonisolated func showDidStart(_ unityAd: UADSInterstitialAd) {
+        Task { @MainActor in Ads.shared.flow.adStarted() }
+    }
     nonisolated func showDidClick(_ unityAd: UADSInterstitialAd) {}
     nonisolated func showDidComplete(_ unityAd: UADSInterstitialAd, with finishState: UADSShowFinishState) {
-        Task { @MainActor in Ads.shared.loadInterstitial() }
+        Task { @MainActor in Ads.shared.flow.adCompleted() }   // covers both "completed" and "skipped"
     }
     nonisolated func showDidFail(_ unityAd: UADSInterstitialAd, error: any UnityAdsError) {
-        Task { @MainActor in Ads.shared.loadInterstitial() }
+        Task { @MainActor in Ads.shared.flow.adFailed() }
     }
 
-    static func rootViewController() -> UIViewController? {
-        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-        var vc = scene?.keyWindow?.rootViewController
-        while let presented = vc?.presentedViewController { vc = presented }
+    /// Top-most presented view controller of the active window scene (main thread only).
+    static func topViewController() -> UIViewController? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+        var vc = scene?.keyWindow?.rootViewController ?? scene?.windows.first(where: \.isKeyWindow)?.rootViewController
+        while let presented = vc?.presentedViewController, !presented.isBeingDismissed { vc = presented }
         return vc
     }
 }

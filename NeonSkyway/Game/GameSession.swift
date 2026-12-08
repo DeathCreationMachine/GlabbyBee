@@ -76,6 +76,7 @@ final class GameSession {
     /// Called once the scene exists.
     func boot() {
         SoundFX.shared.setMusic(musicOn)
+        Ads.shared.session = self
         Ads.shared.startIfNeeded()
         guard let scenario else { return }
         switch scenario {
@@ -136,6 +137,11 @@ final class GameSession {
     }
 
     func owns(_ skin: Skin) -> Bool { shop.noAds || garage.owns(skin) }
+
+    /// Called after any ad attempt (completed, skipped, failed, no fill, timeout): make sure the UI is usable.
+    func adFinished() {
+        if phase == .dying { phase = .over }   // never leave the run in a half-finished state
+    }
 
     func goToMenu() { phase = .menu; scene?.resetRun() }
 
