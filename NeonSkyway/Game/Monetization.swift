@@ -1,6 +1,6 @@
 import AppTrackingTransparency
 @preconcurrency import GoogleMobileAds
-@preconcurrency import GoogleUserMessagingPlatform
+@preconcurrency import UserMessagingPlatform
 import StoreKit
 import SwiftUI
 import UIKit
