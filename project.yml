@@ -16,6 +16,7 @@ settings:
     MARKETING_VERSION: "1.0.1"
     CURRENT_PROJECT_VERSION: "5"
     DEVELOPMENT_TEAM: ""
+    ADS_TEST_MODE: "NO"   # default OFF (production ads). Codemagic build 6 passes ADS_TEST_MODE=YES for the TestFlight test-ads build.
     CODE_SIGN_STYLE: Automatic
     "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"
     TARGETED_DEVICE_FAMILY: "1"

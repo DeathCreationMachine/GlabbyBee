@@ -9,12 +9,19 @@ enum MonetizationConfig {
     static let unityGameID = "800494684"
     static let bannerPlacement = "Banner_iOS"
     static let interstitialPlacement = "Interstitial_iOS"
-    /// Test ads: always in Debug; in other builds only when launched with `-adsTestMode YES`.
+    /// Test ads: always in Debug; in other builds when Info.plist `AdsTestMode` is YES (set at build time from the
+    /// ADS_TEST_MODE build setting, default NO) or when launched with `-adsTestMode YES`.
     /// Production ads in Release / TestFlight / App Store otherwise.
     #if DEBUG
     static let unityTestMode = true
     #else
-    static var unityTestMode: Bool { UserDefaults.standard.bool(forKey: "adsTestMode") }
+    static var unityTestMode: Bool {
+        if UserDefaults.standard.bool(forKey: "adsTestMode") { return true }
+        let v = Bundle.main.object(forInfoDictionaryKey: "AdsTestMode")
+        if let b = v as? Bool { return b }
+        if let s = v as? String { return ["yes", "true", "1"].contains(s.lowercased()) }
+        return false
+    }
     #endif
     static let interstitialEveryNGameOvers = 3
     static let interstitialMinSeconds: TimeInterval = 90                      // frequency cap

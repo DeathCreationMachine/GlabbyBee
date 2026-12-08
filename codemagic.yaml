@@ -32,6 +32,13 @@ workflows:
           mkdir -p "$HOME/ci-tmp"
           echo "MARKETING_VERSION=${APP_MARKETING_VERSION:-1.0.1}" >> "$CM_ENV"
           echo "BUILD_NUMBER=${APP_BUILD_NUMBER:-5}" >> "$CM_ENV"
+          # Unity test ads: OFF unless ADS_TEST_MODE is 1/YES/true (TestFlight test-ads build only).
+          case "$(printf '%s' "${ADS_TEST_MODE:-NO}" | tr '[:upper:]' '[:lower:]')" in
+            1|yes|true) ads=YES;;
+            *) ads=NO;;
+          esac
+          echo "ADS_TEST_MODE=$ads" >> "$CM_ENV"
+          echo "Unity test ads: $ads"
       - name: Check signing variables
         script: |
           set -euo pipefail
@@ -91,6 +98,7 @@ workflows:
             'PROVISIONING_PROFILE_SPECIFIER=$(CI_PROFILE_$(TARGET_NAME))' \
             "CI_PROFILE_NeonSkyway=glabbybee AppStore CI" \
             MARKETING_VERSION="$MARKETING_VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            ADS_TEST_MODE="${ADS_TEST_MODE:-NO}" \
             2>&1 | tee archive.log | grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)" || true
           grep -q "ARCHIVE SUCCEEDED" archive.log
       - name: Verify archive (embedded frameworks, rpaths, plist, versions)
@@ -106,6 +114,7 @@ workflows:
           for k in NSUserTrackingUsageDescription SKAdNetworkItems CFBundleShortVersionString; do
             /usr/libexec/PlistBuddy -c "Print :$k" "$app/Info.plist" >/dev/null 2>&1 || { echo "ERROR: Info.plist missing $k"; fail=1; }
           done
+          echo "AdsTestMode in Info.plist: $(/usr/libexec/PlistBuddy -c 'Print :AdsTestMode' "$app/Info.plist" 2>/dev/null || echo missing)"
           echo "Version: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist") ($(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist"))"
           exit $fail
       - name: Export and upload to App Store Connect (TestFlight only)
