@@ -1,16 +1,19 @@
 import AppTrackingTransparency
-@preconcurrency import GoogleMobileAds
-@preconcurrency import UserMessagingPlatform
+@preconcurrency import UnityAds
 import StoreKit
 import SwiftUI
 import UIKit
 
-/// All ad / IAP identifiers in one place. Swap the TEST AdMob IDs for Khalid's real ones before release
-/// (the app ID also lives in project.yml as GAD_APP_ID, which feeds Info.plist GADApplicationIdentifier).
+/// All ad / IAP identifiers in one place (Unity Ads, iOS project from the Unity dashboard).
 enum MonetizationConfig {
-    // Google's official sample/test IDs: https://developers.google.com/admob/ios/test-ads
-    static let bannerUnitID = "ca-app-pub-3940256099942544/2435281174"        // adaptive banner (test)
-    static let interstitialUnitID = "ca-app-pub-3940256099942544/4411468910"  // interstitial (test)
+    static let unityGameID = "800494684"
+    static let bannerPlacement = "Banner_iOS"
+    static let interstitialPlacement = "Interstitial_iOS"
+    #if DEBUG
+    static let unityTestMode = true     // test ads in Debug only
+    #else
+    static let unityTestMode = false    // production ads in Release / TestFlight / App Store
+    #endif
     static let interstitialEveryNGameOvers = 3
     static let interstitialMinSeconds: TimeInterval = 90                      // frequency cap
     static let removeAdsID = "com.khalidsaif.glabbybee.removeads"
@@ -87,37 +90,42 @@ final class Store {
     }
 }
 
-// MARK: - AdMob
+// MARK: - Unity Ads
 
 @MainActor
-final class Ads: NSObject, FullScreenContentDelegate {
+final class Ads: NSObject, UADSInterstitialShowDelegate {
     static let shared = Ads()
     private(set) var started = false
-    private var interstitial: InterstitialAd?
+    private(set) var ready = false
+    private var interstitial: UADSInterstitialAd?
     private var gameOvers = 0
     private var lastShown = Date.distantPast
     var disabled = false
 
-    /// UMP consent → ATT prompt → start the SDK. Safe to call more than once.
+    /// ATT prompt first (Unity: request ATT before initializing), then initialize the SDK. Safe to call more than once.
     func startIfNeeded() {
         guard !disabled, !started else { return }
         started = true
-        let info = ConsentInformation.shared
-        info.requestConsentInfoUpdate(with: RequestParameters()) { _ in
-            MainActor.assumeIsolated {
-                ConsentForm.loadAndPresentIfRequired(from: Ads.rootViewController()) { _ in
-                    MainActor.assumeIsolated { Ads.shared.afterConsent() }
-                }
+        ATTrackingManager.requestTrackingAuthorization { status in
+            let granted = status == .authorized
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { Ads.shared.initialize(consent: granted) }
             }
         }
     }
 
-    private func afterConsent() {
-        ATTrackingManager.requestTrackingAuthorization { _ in
+    private func initialize(consent: Bool) {
+        let config = UADSInitializationConfigurationBuilder(gameId: MonetizationConfig.unityGameID)
+            .with(testMode: MonetizationConfig.unityTestMode)
+            .build()
+        UnityAds.initialize(config) { error in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
-                    guard ConsentInformation.shared.canRequestAds else { return }
-                    MobileAds.shared.start(completionHandler: nil)
+                    // Privacy signals go in after initialization, per Unity's docs: opt-in (GDPR / ATT) and opt-out (US state laws).
+                    UnityAds.setUserConsent(consent)
+                    UnityAds.setUserOptOut(!consent)
+                    guard error == nil else { return }
+                    Ads.shared.ready = true
                     Ads.shared.loadInterstitial()
                     NotificationCenter.default.post(name: .adsReady, object: nil)
                 }
@@ -126,13 +134,11 @@ final class Ads: NSObject, FullScreenContentDelegate {
     }
 
     func loadInterstitial() {
-        guard !disabled, ConsentInformation.shared.canRequestAds else { return }
-        InterstitialAd.load(with: MonetizationConfig.interstitialUnitID, request: Request()) { ad, _ in
+        guard !disabled, ready else { return }
+        let config = UADSLoadConfigurationBuilder(placementId: MonetizationConfig.interstitialPlacement).build()
+        UADSInterstitialAd.load(config) { ad, _ in
             let box = UncheckedBox(value: ad)  // the SDK calls back on the main thread
-            MainActor.assumeIsolated {
-                Ads.shared.interstitial = box.value
-                box.value?.fullScreenContentDelegate = Ads.shared
-            }
+            MainActor.assumeIsolated { Ads.shared.interstitial = box.value }
         }
     }
 
@@ -144,11 +150,17 @@ final class Ads: NSObject, FullScreenContentDelegate {
               Date().timeIntervalSince(lastShown) > MonetizationConfig.interstitialMinSeconds,
               let ad = interstitial, let root = Ads.rootViewController() else { return }
         lastShown = Date()
-        ad.present(from: root)
+        interstitial = nil
+        ad.show(UADSShowConfigurationBuilder().with(viewController: root).build(), delegate: self)
     }
 
-    nonisolated func adDidDismissFullScreenContent(_ ad: any FullScreenPresentingAd) {
-        Task { @MainActor in Ads.shared.interstitial = nil; Ads.shared.loadInterstitial() }
+    nonisolated func showDidStart(_ unityAd: UADSInterstitialAd) {}
+    nonisolated func showDidClick(_ unityAd: UADSInterstitialAd) {}
+    nonisolated func showDidComplete(_ unityAd: UADSInterstitialAd, with finishState: UADSShowFinishState) {
+        Task { @MainActor in Ads.shared.loadInterstitial() }
+    }
+    nonisolated func showDidFail(_ unityAd: UADSInterstitialAd, error: any UnityAdsError) {
+        Task { @MainActor in Ads.shared.loadInterstitial() }
     }
 
     static func rootViewController() -> UIViewController? {
@@ -163,26 +175,23 @@ struct UncheckedBox<T>: @unchecked Sendable { let value: T }
 
 extension Notification.Name { static let adsReady = Notification.Name("adsReady") }
 
-/// Anchored adaptive banner. Only shown on the menu and game-over screens.
+/// Standard 320x50 Unity banner. Only shown on the menu and game-over screens.
 struct BannerAdView: UIViewRepresentable {
-    let width: CGFloat
-    func makeUIView(context: Context) -> BannerView {
-        let banner = BannerView(adSize: currentOrientationAnchoredAdaptiveBanner(width: width))
-        banner.adUnitID = MonetizationConfig.bannerUnitID
-        banner.rootViewController = Ads.rootViewController()
-        banner.load(Request())
+    func makeUIView(context: Context) -> UADSBannerView {
+        let banner = UADSBannerView(placementId: MonetizationConfig.bannerPlacement, size: CGSize(width: 320, height: 50))
+        banner.load()
         return banner
     }
-    func updateUIView(_ uiView: BannerView, context: Context) {}
+    func updateUIView(_ uiView: UADSBannerView, context: Context) {}
 }
 
 struct BannerSlot: View {
     let noAds: Bool
-    @State private var ready = Ads.shared.started && ConsentInformation.shared.canRequestAds
+    @State private var ready = Ads.shared.ready
     var body: some View {
         Group {
             if !noAds, !Ads.shared.disabled, ready {
-                GeometryReader { geo in BannerAdView(width: geo.size.width) }.frame(height: 60)
+                BannerAdView().frame(width: 320, height: 50)
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .adsReady)) { _ in ready = true }
