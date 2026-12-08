@@ -8,7 +8,8 @@
 # so that no new certificate or profile is created.)
 #
 # Versions: MARKETING_VERSION 1.0.1 (Glabby Bee 1.0 is live, so an update needs a higher version), BUILD_NUMBER 5.
-# BUILD_NUMBER / MARKETING_VERSION can be overridden by variables of the same name.
+# Override with APP_BUILD_NUMBER / APP_MARKETING_VERSION (not BUILD_NUMBER: that is a Codemagic built-in
+# counter of workflow runs, which made the first upload 1.0.1 (3) instead of (5)).
 # Publishing: upload to App Store Connect (TestFlight) only. Nothing is submitted for review.
 workflows:
   ios:
@@ -29,8 +30,8 @@ workflows:
           set -euo pipefail
           echo "RUNNER_TEMP=$HOME/ci-tmp" >> "$CM_ENV"
           mkdir -p "$HOME/ci-tmp"
-          echo "MARKETING_VERSION=${MARKETING_VERSION:-1.0.1}" >> "$CM_ENV"
-          echo "BUILD_NUMBER=${BUILD_NUMBER:-5}" >> "$CM_ENV"
+          echo "MARKETING_VERSION=${APP_MARKETING_VERSION:-1.0.1}" >> "$CM_ENV"
+          echo "BUILD_NUMBER=${APP_BUILD_NUMBER:-5}" >> "$CM_ENV"
       - name: Check signing variables
         script: |
           set -euo pipefail
