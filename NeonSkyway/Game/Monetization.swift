@@ -128,9 +128,10 @@ final class Ads: NSObject, FullScreenContentDelegate {
     func loadInterstitial() {
         guard !disabled, ConsentInformation.shared.canRequestAds else { return }
         InterstitialAd.load(with: MonetizationConfig.interstitialUnitID, request: Request()) { ad, _ in
+            let box = UncheckedBox(value: ad)  // the SDK calls back on the main thread
             MainActor.assumeIsolated {
-                Ads.shared.interstitial = ad
-                ad?.fullScreenContentDelegate = Ads.shared
+                Ads.shared.interstitial = box.value
+                box.value?.fullScreenContentDelegate = Ads.shared
             }
         }
     }
@@ -157,6 +158,8 @@ final class Ads: NSObject, FullScreenContentDelegate {
         return vc
     }
 }
+
+struct UncheckedBox<T>: @unchecked Sendable { let value: T }
 
 extension Notification.Name { static let adsReady = Notification.Name("adsReady") }
 
