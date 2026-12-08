@@ -22,7 +22,7 @@ workflows:
         BUNDLE_ID: "com.khalidsaif.glabbybee"
         XCODE_PROJECT: "NeonSkyway.xcodeproj"
         XCODE_SCHEME: "NeonSkyway"
-      xcode: latest
+      xcode: 26.6
     scripts:
       - name: Set versions and temp dir
         script: |
