@@ -2,7 +2,7 @@
 # Builds only when started manually or through the Codemagic REST API (no `triggering:` block, so pushes never start a build).
 #
 # Signing: manual, reusing the existing Apple Distribution certificate and the "glabbybee AppStore CI"
-# App Store profile. The same secret names as the GitHub secrets, in a Codemagic variable group "glabby_signing":
+# App Store profile. The same secret names as the GitHub secrets, in a Codemagic variable group "signing" (shared naming with the other apps' Codemagic setup):
 #   DIST_P12_B64, DIST_P12_PASSWORD, PROFILES_TGZ_B64, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (raw PEM or base64), APPLE_TEAM_ID
 # (Alternative: Codemagic's App Store Connect integration + `app-store-connect fetch-signing-files`, not used here
 # so that no new certificate or profile is created.)
@@ -17,7 +17,7 @@ workflows:
     max_build_duration: 60
     environment:
       groups:
-        - glabby_signing
+        - signing
       vars:
         BUNDLE_ID: "com.khalidsaif.glabbybee"
         XCODE_PROJECT: "NeonSkyway.xcodeproj"
@@ -36,7 +36,7 @@ workflows:
           set -euo pipefail
           missing=0
           for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID DIST_P12_B64 DIST_P12_PASSWORD PROFILES_TGZ_B64; do
-            if [ -z "${!name:-}" ]; then echo "ERROR: missing variable $name (group 'glabby_signing')"; missing=1; fi
+            if [ -z "${!name:-}" ]; then echo "ERROR: missing variable $name (group 'signing')"; missing=1; fi
           done
           exit $missing
       - name: Install XcodeGen and generate project
