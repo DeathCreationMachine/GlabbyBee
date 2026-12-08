@@ -1,0 +1,38 @@
+{
+  "identifier" : "5B1E9C2A",
+  "nonRenewingSubscriptions" : [ ],
+  "products" : [
+    {
+      "displayPrice" : "2.99",
+      "familyShareable" : false,
+      "internalID" : "6844300001",
+      "localizations" : [
+        { "description" : "Removes all ads and unlocks every bee skin.", "displayName" : "No Ads + All Bees", "locale" : "en_US" }
+      ],
+      "productID" : "com.khalidsaif.glabbybee.removeads",
+      "referenceName" : "Remove Ads + All Bees",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "internalID" : "6844300002",
+      "localizations" : [
+        { "description" : "Keep your score and fly again from an easy start.", "displayName" : "Continue Run", "locale" : "en_US" }
+      ],
+      "productID" : "com.khalidsaif.glabbybee.continue",
+      "referenceName" : "Continue Run",
+      "type" : "Consumable"
+    }
+  ],
+  "settings" : {
+    "_applicationInternalID" : "6844294456",
+    "_developerTeamID" : "",
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_storefront" : "USA",
+    "_storeKitErrors" : [ ]
+  },
+  "subscriptionGroups" : [ ],
+  "version" : { "major" : 4, "minor" : 0 }
+}

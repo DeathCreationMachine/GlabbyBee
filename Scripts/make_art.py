@@ -217,5 +217,6 @@ ic.alpha_composite(segi, (50, 40)); ic.alpha_composite(capi, (47, 30))
 ic.alpha_composite(Image.open(os.path.join(OUT, "cell.png")), (44, 14))
 bee = Image.open(os.path.join(OUT, "bee_aurora_0.png")).resize((44, 40), Image.NEAREST)
 ic.alpha_composite(bee, (2, 12))
-ic.convert("RGB").resize((1024, 1024), Image.NEAREST).save(os.path.join(ICON, "AppIcon-1024.png"))
+# App icon now comes from Khalid's artwork (art-src/khalid_icon.jpg, see Scripts/make_icon.py); keep this as a preview only.
+ic.convert("RGB").resize((1024, 1024), Image.NEAREST).save("/tmp/generated_icon_preview.png")
 print("art ok")

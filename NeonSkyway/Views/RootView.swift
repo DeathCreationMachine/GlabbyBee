@@ -74,11 +74,13 @@ struct MenuOverlay: View {
     @Bindable var session: GameSession
     var body: some View {
         VStack(spacing: 14) {
-            Spacer().frame(height: 70)
-            Text("app.title")
-                .font(Neon.font(46)).multilineTextAlignment(.center)
-                .foregroundStyle(LinearGradient(colors: [Neon.cyan, .white, Neon.pink], startPoint: .top, endPoint: .bottom))
-                .shadow(color: Neon.pink, radius: 10).shadow(color: Neon.cyan.opacity(0.6), radius: 20)
+            Spacer().frame(height: 52)
+            Image(uiImage: UIImage(named: "logo") ?? UIImage())
+                .resizable().scaledToFit()
+                .frame(maxWidth: 300, maxHeight: 250)
+                .shadow(color: .black.opacity(0.25), radius: 8, y: 4)
+                .accessibilityLabel(Text("app.name"))
+                .accessibilityIdentifier("logo")
             Text("menu.tagline").font(.system(size: 16, weight: .semibold, design: .rounded))
                 .foregroundStyle(.white.opacity(0.9)).multilineTextAlignment(.center).padding(.horizontal, 30)
             HStack(spacing: 12) {
@@ -95,12 +97,14 @@ struct MenuOverlay: View {
                 ToggleIcon(on: $session.musicOn, onIcon: "music.note", offIcon: "music.note.list", label: "settings.music")
                 ToggleIcon(on: $session.hapticsOn, onIcon: "iphone.radiowaves.left.and.right", offIcon: "iphone.slash", label: "settings.haptics")
             }
-            Text("menu.tip").font(.system(size: 13, weight: .medium, design: .rounded))
+            NoAdsButton(session: session)
+            Text("menu.tip").font(.system(size: 12, weight: .medium, design: .rounded))
                 .foregroundStyle(.white.opacity(0.85)).multilineTextAlignment(.center)
-                .padding(.horizontal, 14).padding(.vertical, 8)
+                .padding(.horizontal, 14).padding(.vertical, 7)
                 .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 12))
-                .padding(.horizontal, 18).padding(.top, 4)
-            Spacer().frame(height: 60)
+                .padding(.horizontal, 18)
+            BannerSlot(noAds: session.shop.noAds)
+            Spacer().frame(height: 24)
         }
     }
 }
@@ -196,8 +200,27 @@ struct GameOverView: View {
                     OverStat(icon: "drop.fill", label: "over.cells", value: "+\(session.cellsRun)", color: Neon.cyan)
                     OverStat(icon: "sparkles", label: "over.perfects", value: "\(session.perfects)", color: Neon.pink)
                 }
+                if !session.continuedThisRun, session.score > 0 {
+                    Button { session.buyContinue() } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "heart.fill")
+                            Text("over.continue")
+                            Text(session.shop.continueRun?.displayPrice ?? "$0.99")
+                                .padding(.horizontal, 8).padding(.vertical, 2)
+                                .background(.white.opacity(0.25), in: Capsule())
+                        }
+                        .font(Neon.font(17)).foregroundStyle(.black.opacity(0.85))
+                        .padding(.horizontal, 18).padding(.vertical, 11)
+                        .background(LinearGradient(colors: [Neon.gold, Neon.cyan], startPoint: .leading, endPoint: .trailing), in: Capsule())
+                        .overlay(Capsule().stroke(.white.opacity(0.8), lineWidth: 2))
+                    }
+                    .buttonStyle(.plain).disabled(session.shop.busy)
+                    .accessibilityIdentifier("continueButton").padding(.top, 4)
+                    Text("over.continueHint").font(.system(size: 12, weight: .medium, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.7)).multilineTextAlignment(.center)
+                }
                 NeonButton(title: "over.retry", icon: "arrow.clockwise", big: true) { session.start() }
-                    .accessibilityIdentifier("retryButton").padding(.top, 6)
+                    .accessibilityIdentifier("retryButton").padding(.top, 2)
                 HStack(spacing: 12) {
                     NeonButton(title: "menu.garage", icon: "hexagon.fill", colors: [Neon.cyan.opacity(0.8), Neon.violet]) { session.showGarage = true }
                     NeonButton(title: "over.menu", icon: "house.fill", colors: [Color.gray.opacity(0.7), Color.black.opacity(0.7)]) { session.goToMenu() }
@@ -210,6 +233,7 @@ struct GameOverView: View {
             .padding(.horizontal, 22)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("gameOverCard")
+            VStack { Spacer(); BannerSlot(noAds: session.shop.noAds) }
         }
         .task {
             let target = session.score
@@ -253,6 +277,12 @@ struct GarageView: View {
                 }
                 .accessibilityIdentifier("garageGrid")
             }
+            NoAdsButton(session: session)
+            Button { Task { await session.shop.restore() } } label: {
+                Label("store.restore", systemImage: "arrow.clockwise.circle")
+                    .font(.system(size: 14, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.85))
+            }
+            .accessibilityIdentifier("restoreButton")
             Text("garage.hint").font(.system(size: 13, weight: .medium, design: .rounded))
                 .foregroundStyle(.white.opacity(0.7)).multilineTextAlignment(.center)
             NeonButton(title: "garage.done", colors: [Neon.cyan.opacity(0.8), Neon.violet]) { dismiss() }
@@ -263,7 +293,7 @@ struct GarageView: View {
     }
 
     private func card(_ skin: Skin) -> some View {
-        let owned = session.garage.owns(skin)
+        let owned = session.owns(skin)
         let selected = session.selectedSkin == skin.id
         return Button { session.select(skin) } label: {
             VStack(spacing: 8) {
@@ -284,5 +314,38 @@ struct GarageView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("skin_\(skin.id)")
+    }
+}
+
+/// "No Ads + All Bees" (non-consumable). Shows a thank-you chip once owned.
+struct NoAdsButton: View {
+    let session: GameSession
+    var body: some View {
+        if session.shop.noAds {
+            Label("store.owned", systemImage: "checkmark.seal.fill")
+                .font(.system(size: 14, weight: .heavy, design: .rounded)).foregroundStyle(Neon.gold)
+                .padding(.horizontal, 14).padding(.vertical, 7)
+                .background(.black.opacity(0.45), in: Capsule())
+        } else {
+            Button { session.buyRemoveAds() } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "nosign")
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("store.noAds").font(Neon.font(16))
+                        Text("store.noAdsSub").font(.system(size: 11, weight: .semibold, design: .rounded)).opacity(0.85)
+                    }
+                    Text(session.shop.removeAds?.displayPrice ?? "$2.99")
+                        .font(Neon.font(15)).padding(.horizontal, 9).padding(.vertical, 3)
+                        .background(.white.opacity(0.25), in: Capsule())
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16).padding(.vertical, 9)
+                .background(LinearGradient(colors: [Color(red: 0.55, green: 0.3, blue: 0.95), Neon.pink], startPoint: .leading, endPoint: .trailing), in: Capsule())
+                .overlay(Capsule().stroke(.white.opacity(0.75), lineWidth: 2))
+                .shadow(color: Neon.pink.opacity(0.6), radius: 8)
+            }
+            .buttonStyle(.plain).disabled(session.shop.busy)
+            .accessibilityIdentifier("noAdsButton")
+        }
     }
 }

@@ -29,7 +29,7 @@ final class NeonSkywayUITests: XCTestCase {
         for language in ["en", "ar"] {
             let p = "v1_\(language)_"
             let shots: [(String, String, UInt32, String)] = [
-                ("menu", "playButton", 2, "01_menu"),
+                ("menu", "logo", 2, "01_menu"),
                 ("play", "hudScore", 7, "02_gameplay"),
                 ("boost", "hudScore", 5, "03_boost"),
                 ("over", "gameOverCard", 3, "04_game_over"),
@@ -47,7 +47,7 @@ final class NeonSkywayUITests: XCTestCase {
 
     @MainActor
     func testTapToPlayThenFly() {
-        let app = launch(nil, language: "en")
+        let app = launch("tap", language: "en")
         let play = element(app, "playButton")
         XCTAssertTrue(play.waitForExistence(timeout: 20))
         play.tap()
@@ -55,5 +55,6 @@ final class NeonSkywayUITests: XCTestCase {
         for _ in 0..<6 { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
         // Without more taps the pod eventually hits the floor or a pylon and the game-over card appears.
         XCTAssertTrue(element(app, "gameOverCard").waitForExistence(timeout: 25))
+        XCTAssertTrue(element(app, "continueButton").exists)
     }
 }

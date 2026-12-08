@@ -29,6 +29,11 @@ final class RulesTests: XCTestCase {
         XCTAssertTrue(g.owns(ember))
     }
 
+    func testDevilSkinPrice() {
+        XCTAssertEqual(Skin.all.first { $0.id == "devil" }?.cost, 600)
+        XCTAssertEqual(Skin.all.count, 7)
+    }
+
     func testSkinsAreUniqueAndAffordableInOrder() {
         XCTAssertEqual(Set(Skin.all.map(\.id)).count, Skin.all.count)
         XCTAssertEqual(Skin.all.map(\.cost), Skin.all.map(\.cost).sorted())

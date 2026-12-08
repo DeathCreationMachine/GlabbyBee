@@ -105,6 +105,7 @@ SKINS = {  # base, shade, light highlight, stripe
  "royal":   ("#a57cff", "#6c46cc", "#cdb6ff", "#22104a"),   # lavender
  "phantom": ("#ffd23f", "#d99a12", "#ffe89a", "#1c1208"),   # rainbow (stripes recoloured)
  "falcon":  ("#f2b21c", "#c98a0c", "#ffe08a", "#2a1a08"),   # royal with crown
+ "devil":   ("#d8262f", "#8e1219", "#ff6a5e", "#1a0608"),   # devil: horns, arrow tail, pitchfork
 }
 RAINBOW = ["#ff4f5e", "#ff9a2e", "#5fdc6a"]
 CROWN = ["y.y.y.y", "yyyyyyy", "oyyyyyo", "ooooooo"]
@@ -132,6 +133,23 @@ def compose(sid, frame):
                     u, v = body_uv(x, y); uu = u - 0.22 * v * v / 10
                     k = min(range(3), key=lambda i: abs(uu - (-8.0, -2.5, 3.0)[i]))
                     px[x, y] = hexc(RAINBOW[k])
+    if sid == "devil":
+        red, dark, gold = hexc("#ff3b30"), hexc("#2a0306"), hexc("#ffb000")
+        # two curved horns on the top of the head (outlined, 5px tall)
+        HL = ["o...", "ro..", "rro.", ".rro", ".orr"]
+        HR = ["...o", "..or", ".orr", "orr.", "rro."]
+        for hx, hy, HORN in ((18, 3, HL), (31, 3, HR)):
+            for y, row in enumerate(HORN):
+                for x, c in enumerate(row):
+                    if c != "." and 0 <= hx + x < Wc: px[hx + x, hy + y] = red if c == "r" else dark
+        # pointed arrow tail at the back
+        for (x, y) in ((0, 29), (1, 29), (2, 30), (0, 30), (1, 30), (0, 31), (1, 31), (3, 30)):
+            px[x, y] = dark
+        px[0, 28] = red; px[0, 32] = red
+        # tiny pitchfork held at the front
+        for y in range(22, 35): px[38, y] = dark
+        for x in (36, 38): px[x, 20] = gold; px[x, 21] = dark
+        px[39, 21] = dark; px[39, 20] = gold; px[37, 22] = dark; px[39, 22] = dark
     if sid == "falcon":
         stamp(img, CROWN, 24, 1, {"y": hexc("#ffd23f"), "o": hexc("#7a4a08")})
         px[27, 2] = hexc("#ff4f7a")

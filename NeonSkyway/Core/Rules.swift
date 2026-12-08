@@ -9,6 +9,7 @@ struct Skin: Identifiable, Hashable, Sendable {
     static let all: [Skin] = [
         Skin(id: "aurora", cost: 0), Skin(id: "ember", cost: 40), Skin(id: "mint", cost: 90),
         Skin(id: "royal", cost: 160), Skin(id: "phantom", cost: 250), Skin(id: "falcon", cost: 400),
+        Skin(id: "devil", cost: 600),
     ]
 }
 

@@ -36,3 +36,12 @@
 "settings.sound" = "المؤثرات الصوتية";
 "settings.music" = "الموسيقى";
 "settings.haptics" = "الاهتزاز";
+"app.name" = "النحلة جلابي";
+"fx.continue" = "انطلق مجددًا!";
+"over.continue" = "أكمل";
+"over.continueHint" = "احتفظ بنتيجتك · بداية سهلة جديدة";
+"store.noAds" = "بلا إعلانات + كل النحل";
+"store.noAdsSub" = "هدية: فتح كل النحل";
+"store.owned" = "بلا إعلانات + كل النحل ✓";
+"store.restore" = "استعادة المشتريات";
+"skin.devil" = "النحلة الشيطانة";

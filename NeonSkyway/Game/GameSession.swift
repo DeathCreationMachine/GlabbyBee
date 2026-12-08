@@ -17,6 +17,12 @@ final class GameSession {
     var garage: Garage
     var selectedSkin: String
     var showGarage = false
+    /// Paid continue: used once per run; `diffBase` makes the world restart easy while the score is kept.
+    var continuedThisRun = false
+    @ObservationIgnored var diffBase = 0
+    @ObservationIgnored private var cellsBanked = 0
+    let shop = Store()
+    var difficultyScore: Int { max(0, score - diffBase) }
     var soundOn: Bool { didSet { SoundFX.shared.enabled = soundOn; save() } }
     var musicOn: Bool { didSet { SoundFX.shared.setMusic(musicOn); save() } }
     var hapticsOn: Bool { didSet { Haptics.enabled = hapticsOn; save() } }
@@ -42,6 +48,7 @@ final class GameSession {
         musicOn = store.object(forKey: "music") as? Bool ?? true
         hapticsOn = store.object(forKey: "haptics") as? Bool ?? true
         if let scenario { configure(scenario) }
+        Ads.shared.disabled = scenario != nil
         SoundFX.shared.enabled = soundOn
         Haptics.enabled = hapticsOn
     }
@@ -61,7 +68,7 @@ final class GameSession {
             autopilot = true; startProgress = 26; startScore = 46; crashAfter = 3.2
             selectedSkin = "royal"
         case "garage":
-            garage = Garage(cells: 265, owned: ["ember", "mint"]); selectedSkin = "mint"
+            garage = Garage(cells: 265, owned: ["ember", "mint", "devil"]); selectedSkin = "devil"
         default: break
         }
     }
@@ -69,6 +76,7 @@ final class GameSession {
     /// Called once the scene exists.
     func boot() {
         SoundFX.shared.setMusic(musicOn)
+        Ads.shared.startIfNeeded()
         guard let scenario else { return }
         switch scenario {
         case "play", "over": start()
@@ -80,6 +88,7 @@ final class GameSession {
 
     func start() {
         score = startScore; cellsRun = 0; perfects = 0; newBest = false; boostLeft = 0
+        continuedThisRun = false; diffBase = 0; cellsBanked = 0
         shieldOn = startShield
         phase = autopilot ? .playing : .ready
         scene?.resetRun()
@@ -89,19 +98,49 @@ final class GameSession {
     func crashed() { phase = .dying }
 
     func finishRun() {
-        garage.cells += cellsRun
+        garage.cells += cellsRun - cellsBanked
+        cellsBanked = cellsRun
         if score > best {
             best = score; newBest = true
             SoundFX.shared.play("newbest"); Haptics.success()
         }
         phase = .over
         save()
+        let noAds = shop.noAds
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(700))
+            Ads.shared.gameOver(noAds: noAds)
+        }
     }
+
+    /// Paid continue: keep the score, restart the world from an easy start, short invulnerability.
+    func continueRun() {
+        guard !continuedThisRun else { return }
+        continuedThisRun = true
+        diffBase = score
+        newBest = false; boostLeft = 0; shieldOn = false
+        phase = .ready
+        scene?.resetRun(continuing: true)
+    }
+
+    func buyContinue() {
+        Task { @MainActor in
+            if await shop.buy(shop.continueRun) { continueRun() }
+        }
+    }
+
+    func buyRemoveAds() {
+        Task { @MainActor in
+            if await shop.buy(shop.removeAds) { SoundFX.shared.play("newbest"); Haptics.success() }
+        }
+    }
+
+    func owns(_ skin: Skin) -> Bool { shop.noAds || garage.owns(skin) }
 
     func goToMenu() { phase = .menu; scene?.resetRun() }
 
     func select(_ skin: Skin) {
-        if garage.owns(skin) {
+        if owns(skin) {
             selectedSkin = skin.id
         } else if garage.buy(skin) {
             selectedSkin = skin.id

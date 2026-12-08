@@ -193,19 +193,24 @@ final class GameScene: SKScene {
 
     // MARK: - Run control
 
-    func resetRun() {
+    func resetRun(continuing: Bool = false) {
         for p in pylons { p.node.removeFromParent() }
         pylons = []
         carY = H * 0.56; vy = 0
         shield = session.startShield
         bubble.alpha = shield ? 0.9 : 0
         boostT = 0; invuln = 0; timeScale = 1; dyingTime = 0; runTime = 0
-        progress = CGFloat(session.startProgress)
+        progress = continuing ? 0 : CGFloat(session.startProgress)
         sinceSpawn = CGFloat(Difficulty.spacing(score: 0)) - 70
         lastGapY = nil; spawned = 0; nextPowerAt = Int.random(in: 4...6)
         car.removeAllActions(); car.zRotation = 0; car.alpha = 1
         for f in flames { f.particleColorSequence = flameColors(boost: false); f.particleBirthRate = 50 }
         applySkin()
+        if continuing {
+            shield = false; bubble.alpha = 0
+            invuln = 2.0
+            popup(String(localized: "fx.continue"), at: CGPoint(x: carX, y: carY + 18), color: UIColor(red: 1, green: 0.85, blue: 0.3, alpha: 1))
+        }
     }
 
     func applySkin() {
@@ -252,6 +257,7 @@ final class GameScene: SKScene {
         let dt = raw * timeScale
         clock += raw
         var scroll: CGFloat = 38
+        car.isHidden = session.phase == .menu  // the logo already shows the bee on the menu
         switch session.phase {
         case .menu, .ready:
             carY = H * 0.56 + sin(clock * 3) * 4
@@ -274,8 +280,8 @@ final class GameScene: SKScene {
 
     private func step(_ dt: CGFloat) -> CGFloat {
         runTime += dt
-        let score = session.score
-        var speed = CGFloat(Difficulty.speed(score: score))
+        let score = session.difficultyScore
+        var speed = CGFloat(Difficulty.speed(score: session.difficultyScore))
         if boostT > 0 {
             speed *= 1.7
             boostT -= dt
@@ -352,7 +358,7 @@ final class GameScene: SKScene {
     // MARK: - Spawning
 
     private func spawnPylon() {
-        let score = session.score
+        let score = session.difficultyScore
         let gap = CGFloat(Difficulty.gap(score: score))
         let minY = floorH + gap / 2 + 16, maxY = H - gap / 2 - 26
         var y = CGFloat.random(in: minY...max(minY, maxY))
