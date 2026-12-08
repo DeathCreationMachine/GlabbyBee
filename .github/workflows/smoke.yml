@@ -28,7 +28,7 @@ jobs:
             2>&1 | tee build.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" build.log
       - name: Launch smoke test (Release)
-        run: Scripts/smoke_launch.sh "${{ steps.sim.outputs.id }}" DerivedData/Build/Products/Release-iphonesimulator/GlabbyBee.app 12 2>&1 | tee smoke.log
+        run: Scripts/smoke_launch.sh "${{ steps.sim.outputs.id }}" DerivedData/Build/Products/Release-iphonesimulator/NeonSkyway.app 12 2>&1 | tee smoke.log
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: smoke, path: "smoke.log\nsmoke-out" }
