@@ -100,6 +100,23 @@ jobs:
             echo "== entitlements: $(basename "$b")"; codesign -d --entitlements - --xml "$b" 2>/dev/null | plutil -p - || true
           done
 
+      - name: Verify archive (embedded frameworks, rpaths, plist)
+        run: |
+          app=$(ls -d "$RUNNER_TEMP"/NeonSkyway.xcarchive/Products/Applications/*.app | head -1)
+          echo "== Frameworks:"; ls "$app/Frameworks" 2>/dev/null || echo "(none)"
+          echo "== linked libraries:"; otool -L "$app/NeonSkyway" | tail -n +2 | awk '{print $1}' | tee "$RUNNER_TEMP/libs.txt"
+          fail=0
+          for rp in $(grep '^@rpath/' "$RUNNER_TEMP/libs.txt" | sed 's#@rpath/##'); do
+            case "$rp" in libswift*|libclang*) continue;; esac   # Swift runtime libs live in the OS on iOS 18+
+            fw="${rp%%/*}"
+            if [ ! -e "$app/Frameworks/$fw" ]; then echo "::error::$rp is linked via @rpath but $fw is not embedded in Frameworks"; fail=1; fi
+          done
+          for f in "$app"/Frameworks/*.framework; do [ -e "$f" ] || continue; codesign --verify --strict "$f" || { echo "::error::$f not signed"; fail=1; }; done
+          for k in NSUserTrackingUsageDescription SKAdNetworkItems CFBundleShortVersionString; do
+            /usr/libexec/PlistBuddy -c "Print :$k" "$app/Info.plist" >/dev/null 2>&1 || { echo "::error::Info.plist missing $k"; fail=1; }
+          done
+          exit $fail
+
       - name: Export & upload to App Store Connect
         run: |
           set -o pipefail

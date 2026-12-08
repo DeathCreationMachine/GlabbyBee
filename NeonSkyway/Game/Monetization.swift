@@ -106,7 +106,7 @@ final class Ads: NSObject, UADSInterstitialShowDelegate {
     func startIfNeeded() {
         guard !disabled, !started else { return }
         started = true
-        ATTrackingManager.requestTrackingAuthorization { status in
+        ATTrackingManager.requestTrackingAuthorization { @Sendable status in
             let granted = status == .authorized
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { Ads.shared.initialize(consent: granted) }
@@ -118,13 +118,14 @@ final class Ads: NSObject, UADSInterstitialShowDelegate {
         let config = UADSInitializationConfigurationBuilder(gameId: MonetizationConfig.unityGameID)
             .with(testMode: MonetizationConfig.unityTestMode)
             .build()
-        UnityAds.initialize(config) { error in
+        UnityAds.initialize(config) { @Sendable error in
+            let failed = error != nil
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     // Privacy signals go in after initialization, per Unity's docs: opt-in (GDPR / ATT) and opt-out (US state laws).
                     UnityAds.setUserConsent(consent)
                     UnityAds.setUserOptOut(!consent)
-                    guard error == nil else { return }
+                    guard !failed else { return }
                     Ads.shared.ready = true
                     Ads.shared.loadInterstitial()
                     NotificationCenter.default.post(name: .adsReady, object: nil)
@@ -136,7 +137,7 @@ final class Ads: NSObject, UADSInterstitialShowDelegate {
     func loadInterstitial() {
         guard !disabled, ready else { return }
         let config = UADSLoadConfigurationBuilder(placementId: MonetizationConfig.interstitialPlacement).build()
-        UADSInterstitialAd.load(config) { ad, _ in
+        UADSInterstitialAd.load(config) { @Sendable ad, _ in
             let box = UncheckedBox(value: ad)  // the SDK calls back on the main thread
             MainActor.assumeIsolated { Ads.shared.interstitial = box.value }
         }
@@ -175,25 +176,61 @@ struct UncheckedBox<T>: @unchecked Sendable { let value: T }
 
 extension Notification.Name { static let adsReady = Notification.Name("adsReady") }
 
-/// Standard 320x50 Unity banner. Only shown on the menu and game-over screens.
-struct BannerAdView: UIViewRepresentable {
-    func makeUIView(context: Context) -> UADSBannerView {
-        let banner = UADSBannerView(placementId: MonetizationConfig.bannerPlacement, size: CGSize(width: 320, height: 50))
-        banner.load()
-        return banner
+/// Loads a 320x50 Unity banner with the SDK's current banner API. (The legacy UADSBannerView.load() in 4.22.0
+/// throws NSInvalidArgumentException on a nil options argument and crashed the app at launch in build 3.)
+@MainActor @Observable
+final class BannerModel: NSObject, UADSBannerAdDelegate {
+    var ad: UADSBannerAd?
+    @ObservationIgnored private var loading = false
+
+    func load() {
+        guard !loading, ad == nil, Ads.shared.ready, !Ads.shared.disabled else { return }
+        loading = true
+        let config = UADSBannerLoadConfigurationBuilder(placementId: MonetizationConfig.bannerPlacement,
+                                                        bannerSize: CGSize(width: 320, height: 50),
+                                                        delegate: self).build()
+        UADSBannerAd.load(config) { @Sendable loaded, _ in
+            let box = UncheckedBox(value: loaded)
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    self.loading = false
+                    self.ad = box.value
+                }
+            }
+        }
     }
-    func updateUIView(_ uiView: UADSBannerView, context: Context) {}
+
+    nonisolated func bannerImpression(_ banner: UADSBannerAd) {}
+    nonisolated func bannerDidClick(_ banner: UADSBannerAd) {}
+    nonisolated func bannerDidFailShow(_ banner: UADSBannerAd, error: any UnityAdsError) {}
 }
 
+struct BannerHost: UIViewRepresentable {
+    let adView: UIView
+    func makeUIView(context: Context) -> UIView {
+        let container = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 50))
+        adView.frame = container.bounds
+        container.addSubview(adView)
+        return container
+    }
+    func updateUIView(_ uiView: UIView, context: Context) {}
+}
+
+/// Only used on the menu and game-over screens.
 struct BannerSlot: View {
     let noAds: Bool
     @State private var ready = Ads.shared.ready
+    @State private var model = BannerModel()
     var body: some View {
         Group {
-            if !noAds, !Ads.shared.disabled, ready {
-                BannerAdView().frame(width: 320, height: 50)
+            if !noAds, !Ads.shared.disabled, ready, let ad = model.ad {
+                BannerHost(adView: ad.view).frame(width: 320, height: 50)
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .adsReady)) { _ in ready = true }
+        .onAppear { if !noAds { model.load() } }
+        .onReceive(NotificationCenter.default.publisher(for: .adsReady)) { _ in
+            ready = true
+            if !noAds { model.load() }
+        }
     }
 }

@@ -62,6 +62,15 @@ jobs:
             2>&1 | tee ci-artifacts/test.log | grep -E "Test (Case|Suite)|✔|✘|passed|failed|error:|\*\* TEST" || true
           grep -Eq "\*\* TEST (EXECUTE )?SUCCEEDED \*\*" ci-artifacts/test.log
 
+      - name: Launch smoke test (Release build, ads on, no test scenario)
+        run: |
+          set -o pipefail
+          xcodebuild build -project NeonSkyway.xcodeproj -scheme NeonSkyway -configuration Release \
+            -destination "id=${{ steps.sim.outputs.id }}" -derivedDataPath DerivedDataRelease $SIM_SIGNING \
+            2>&1 | tee ci-artifacts/build-release.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" ci-artifacts/build-release.log
+          Scripts/smoke_launch.sh "${{ steps.sim.outputs.id }}" DerivedDataRelease/Build/Products/Release-iphonesimulator/NeonSkyway.app 15 2>&1 | tee ci-artifacts/smoke.log
+
       - name: Export screenshots
         if: always()
         run: |
