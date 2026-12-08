@@ -18,3 +18,8 @@ No third-party assets, fonts, samples, AI images or other games' art are used.
 - Fonts: Apple system fonts only (SF Rounded / Avenir Next).
 
 Regenerate: `python3 Scripts/make_art.py && python3 Scripts/make_audio.py`.
+
+## Khalid's artwork (supplied by the owner)
+- `art-src/khalid_icon.jpg` → app icon (cropped to the inner artwork, full-bleed, opaque 1024 PNG) by `Scripts/make_icon.py`.
+- `art-src/khalid_logo.png` → menu logo `Resources/Art/logo.png` (trimmed) by `Scripts/make_icon.py`.
+- The Devil Bee skin (horns, arrow tail, pitchfork) is drawn in code in `Scripts/bee_design.py` like the other bees.
