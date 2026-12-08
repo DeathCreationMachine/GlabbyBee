@@ -4,7 +4,10 @@
 #   DIST_P12_B64       base64 of the distribution .p12
 #   DIST_P12_PASSWORD  its password
 #   PROFILES_TGZ_B64   base64 of a .tgz holding *.mobileprovision files
+# Runs on GitHub Actions (RUNNER_TEMP, GITHUB_ENV) and on Codemagic (CM_ENV; RUNNER_TEMP defaults to a temp dir).
 set -euo pipefail
+RUNNER_TEMP="${RUNNER_TEMP:-$(mktemp -d)}"
+mkdir -p "$RUNNER_TEMP"
 KC="$RUNNER_TEMP/ci-signing.keychain-db"
 KP="$(uuidgen)"
 security create-keychain -p "$KP" "$KC"
@@ -25,4 +28,5 @@ for p in "$RUNNER_TEMP"/profiles/*.mobileprovision; do
   cp "$p" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$uuid.mobileprovision"
   echo "Installed profile: $name"
 done
-echo "CI_KEYCHAIN=$KC" >> "$GITHUB_ENV"
+ENV_FILE="${GITHUB_ENV:-${CM_ENV:-}}"
+if [ -n "$ENV_FILE" ]; then echo "CI_KEYCHAIN=$KC" >> "$ENV_FILE"; fi
