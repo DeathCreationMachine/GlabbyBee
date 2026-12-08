@@ -115,9 +115,9 @@ final class AdFlow {
         guard !inFlight else { return false }
         inFlight = true; started = false
         onWillShow()
+        let limit = timeout
         watchdog = Task { [weak self] in
-            guard let timeout = self?.timeout else { return }
-            try? await Task.sleep(for: timeout)
+            try? await Task.sleep(for: limit)
             guard !Task.isCancelled else { return }
             // The ad never started within the timeout (no fill / blank ad view): give the game back.
             if let self, !self.started { self.finish(.timedOut) }
@@ -146,7 +146,6 @@ final class Ads: NSObject, UADSInterstitialShowDelegate {
     private var loadingInterstitial = false
     private var gameOvers = 0
     private var lastShown = Date.distantPast
-    private var coveredBy: UIViewController?     // what was presented before our ad (e.g. the garage sheet)
     var disabled = false
     let flow = AdFlow()
 
@@ -158,7 +157,7 @@ final class Ads: NSObject, UADSInterstitialShowDelegate {
         flow.onWillShow = { [weak self] in self?.session?.scene?.pauseForAd() }
         flow.onRestore = { [weak self] outcome in
             guard let self else { return }
-            self.dismissStrayAdController()
+            if outcome != .completed { self.dismissStrayAdController() }   // Unity closes its own ad after a normal end
             self.session?.scene?.resumeAfterAd()
             self.session?.adFinished()
             self.loadInterstitial()    // preload the next one
@@ -223,20 +222,55 @@ final class Ads: NSObject, UADSInterstitialShowDelegate {
               Date().timeIntervalSince(lastShown) > MonetizationConfig.interstitialMinSeconds else { return }
         guard let ad = interstitial else { loadInterstitial(); return }          // not loaded -> skip, try to load for next time
         // The player may already have tapped Play / Menu during the 0.7 s delay: don't cover live gameplay.
-        guard session?.phase == .over, UIApplication.shared.applicationState == .active,
-              let top = Ads.topViewController() else { return }
+        guard session == nil || session?.phase == .over else { return }
+        guard UIApplication.shared.applicationState == .active, let top = Ads.topViewController() else { return }
         guard flow.begin() else { return }
         lastShown = Date()
         interstitial = nil
-        coveredBy = top
         ad.show(UADSShowConfigurationBuilder().with(viewController: top).build(), delegate: self)
     }
 
-    /// If Unity left a blank full-screen controller up (no fill / failed show), take it down.
+    /// Takes down anything Unity left covering the game: a presented ad controller, or an ad container it put
+    /// straight into one of the app's windows. Only Unity's own views are touched, and only during an ad attempt.
     private func dismissStrayAdController() {
-        guard let top = Ads.topViewController(), let base = coveredBy, top !== base else { coveredBy = nil; return }
-        coveredBy = nil
-        top.dismiss(animated: false)
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        for scene in scenes {
+            for window in scene.windows {
+                Ads.removeUnityAdViews(in: window, screen: window.bounds.size)
+                if let root = window.rootViewController { Ads.dismissUnityPresented(from: root) }
+            }
+        }
+    }
+
+    /// Called when the app becomes active and no ad attempt is in flight.
+    func removeLeftoverAdViews() {
+        guard !flow.inFlight else { return }
+        dismissStrayAdController()
+    }
+
+    static func isUnityAd(_ obj: AnyObject) -> Bool {
+        let name = NSStringFromClass(type(of: obj))
+        return name.contains("UnityAds") && name.contains("WebViewContainer")
+    }
+
+    private static func removeUnityAdViews(in view: UIView, screen: CGSize) {
+        for sub in view.subviews {
+            // Only full-screen containers are interstitials; the 320x50 banner on the menu / game-over screen is kept.
+            if isUnityAd(sub), sub.bounds.width >= screen.width * 0.9, sub.bounds.height >= screen.height * 0.9 {
+                sub.removeFromSuperview()
+            } else {
+                removeUnityAdViews(in: sub, screen: screen)
+            }
+        }
+    }
+
+    private static func dismissUnityPresented(from vc: UIViewController) {
+        guard let presented = vc.presentedViewController else { return }
+        if isUnityAd(presented) {
+            vc.dismiss(animated: false)
+        } else {
+            dismissUnityPresented(from: presented)
+        }
     }
 
     nonisolated func showDidStart(_ unityAd: UADSInterstitialAd) {

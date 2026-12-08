@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 @testable import NeonSkyway
 
 /// Simulated ad failures: the game must always be restored, and never stay blocked.
@@ -54,5 +55,13 @@ final class AdFlowTests: XCTestCase {
         Ads.shared.disabled = false
         Ads.shared.gameOver(noAds: false)   // SDK not initialised / nothing loaded: must be a no-op
         XCTAssertFalse(Ads.shared.flow.inFlight)
+    }
+}
+
+@MainActor
+final class UnityAdViewCleanupTests: XCTestCase {
+    func testOnlyUnityAdContainersAreRecognised() {
+        XCTAssertFalse(Ads.isUnityAd(UIView()))
+        XCTAssertFalse(Ads.isUnityAd(UIViewController()))
     }
 }
