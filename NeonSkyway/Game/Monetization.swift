@@ -30,7 +30,7 @@ final class Store {
     init() {
         noAds = UserDefaults.standard.bool(forKey: "noAds")
         updates = Task { [weak self] in
-            for await result in Transaction.updates { await self?.handle(result) }
+            for await result in StoreKit.Transaction.updates { await self?.handle(result) }
         }
         Task { await load(); await refreshEntitlements() }
     }
@@ -44,7 +44,7 @@ final class Store {
 
     func refreshEntitlements() async {
         var owned = false
-        for await result in Transaction.currentEntitlements {
+        for await result in StoreKit.Transaction.currentEntitlements {
             if case .verified(let t) = result, t.productID == MonetizationConfig.removeAdsID, t.revocationDate == nil { owned = true }
         }
         if owned != noAds { setNoAds(owned) }
@@ -55,7 +55,7 @@ final class Store {
         UserDefaults.standard.set(on, forKey: "noAds")
     }
 
-    private func handle(_ result: VerificationResult<Transaction>) async {
+    private func handle(_ result: VerificationResult<StoreKit.Transaction>) async {
         guard case .verified(let t) = result else { return }
         if t.productID == MonetizationConfig.removeAdsID { setNoAds(t.revocationDate == nil) }
         await t.finish()
