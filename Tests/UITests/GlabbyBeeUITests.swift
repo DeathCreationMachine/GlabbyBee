@@ -40,7 +40,7 @@ final class GlabbyBeeUITests: XCTestCase {
                 XCTAssertTrue(element(app, key).waitForExistence(timeout: 25), "\(key) missing in \(name)")
                 sleep(wait)
                 capture(app, p + name)
-                app.terminate()
+                if app.state == .runningForeground || app.state == .runningBackground { app.terminate() }
             }
         }
     }
