@@ -27,7 +27,7 @@ from bee_design import compose, SKINS as BEE_SKINS
 for sid in BEE_SKINS:
     for f in range(3):
         compose(sid, f).save(os.path.join(OUT, f"bee_{sid}_{f}.png"))
-    compose(sid, 0).save(os.path.join(OUT, f"car_{sid}.png"))  # still frame for the Hive cards
+    compose(sid, 0).save(os.path.join(OUT, f"bee_card_{sid}.png"))  # still frame for the Hive cards
 
 # ---------------- obstacles: vine-wrapped flower-stem segments 24x32 + flower-head cap 30x16
 seg = Image.new("RGBA", (24, 32)); d = ImageDraw.Draw(seg)
@@ -49,7 +49,7 @@ for y in range(32):
         if 0 < x + dx < 23: seg.putpixel((x + dx, y), hexc("#7a4a1c"))
 for (lx, ly, flip) in ((5, 9, -1), (19, 25, 1)):
     d.polygon([(lx, ly), (lx + 4 * flip, ly - 3), (lx + 5 * flip, ly + 1)], fill=hexc("#e0a64a"), outline=hexc("#4a2a10"))
-save(seg, "pylon_seg")
+save(seg, "stalk_seg")
 
 cap = Image.new("RGBA", (30, 16)); d = ImageDraw.Draw(cap)
 # sunflower-style flower head that faces the gap
@@ -63,13 +63,13 @@ for (x, y) in ((11, 6), (15, 5), (18, 7), (12, 9), (17, 10)):
     d.point([(x, y)], fill=hexc("#a9652a"))
 # pink petal tips at both ends
 for x in (1, 26): d.ellipse([x, 5, x + 3, 10], fill=hexc("#ff8fc0"), outline=hexc("#b0416f"))
-save(cap, "pylon_cap")
+save(cap, "stalk_cap")
 
 honeyglow = Image.new("RGBA", (4, 32))  # warm honey sheen drifting on the stem (replaces the electric beam)
 for y in range(32):
     a = int(150 * max(0, math.sin(y / 32 * math.pi)) ** 1.5)
     for x in range(4): honeyglow.putpixel((x, y), (255, 214, 110, int(a * (1 - abs(x - 1.5) / 2.2))))
-save(honeyglow, "pylon_beam")
+save(honeyglow, "stalk_beam")
 
 # ---------------- pickups
 hd = Image.new("RGBA", (10, 14)); d = ImageDraw.Draw(hd)
@@ -211,8 +211,8 @@ for nm, y in (("far", 10), ("mid", 22), ("near", 36)):
     ic.alpha_composite(L, (0, 64 - L.height))
 fl_t = Image.open(os.path.join(OUT, "floor.png"))
 for j in range(2): ic.alpha_composite(fl_t, (j * 32, 56))
-capi = Image.open(os.path.join(OUT, "pylon_cap.png")).resize((30, 16), Image.NEAREST)
-segi = Image.open(os.path.join(OUT, "pylon_seg.png")).resize((24, 32), Image.NEAREST)
+capi = Image.open(os.path.join(OUT, "stalk_cap.png")).resize((30, 16), Image.NEAREST)
+segi = Image.open(os.path.join(OUT, "stalk_seg.png")).resize((24, 32), Image.NEAREST)
 ic.alpha_composite(segi, (50, 40)); ic.alpha_composite(capi, (47, 30))
 ic.alpha_composite(Image.open(os.path.join(OUT, "cell.png")), (44, 14))
 bee = Image.open(os.path.join(OUT, "bee_aurora_0.png")).resize((44, 40), Image.NEAREST)

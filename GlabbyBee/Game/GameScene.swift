@@ -4,7 +4,7 @@ import UIKit
 enum PickupKind { case cell, shield, boost }
 
 @MainActor
-final class Pylon {
+final class Stalk {
     let node = SKNode()
     let top = SKNode()
     let bottom = SKNode()
@@ -42,7 +42,7 @@ final class GameScene: SKScene {
     private let W: CGFloat = 180
     private var H: CGFloat = 390
     private let floorH: CGFloat = 24
-    private let carX: CGFloat = 54
+    private let beeX: CGFloat = 54
     /// Circular hitbox, a bit smaller than the drawn body (~22x18 px) so grazes feel fair.
     private let hitR: CGFloat = 7.5
     private let gravity: CGFloat = 700
@@ -55,12 +55,12 @@ final class GameScene: SKScene {
     private var stars: [(SKSpriteNode, CGFloat)] = []
     private var layers: [(body: [SKSpriteNode], lights: [SKSpriteNode], factor: CGFloat, lightMin: CGFloat)] = []
     private var floorTiles: [SKSpriteNode] = []
-    private let car = SKSpriteNode()
+    private let bee = SKSpriteNode()
     private var flames: [SKEmitterNode] = []
     private let bubble = SKSpriteNode()
 
-    private var pylons: [Pylon] = []
-    private var carY: CGFloat = 200
+    private var stalks: [Stalk] = []
+    private var beeY: CGFloat = 200
     private var vy: CGFloat = 0
     private var lastTime: TimeInterval = 0
     private var clock: CGFloat = 0
@@ -150,21 +150,21 @@ final class GameScene: SKScene {
             world.addChild(f); floorTiles.append(f)
         }
 
-        car.texture = tex("bee_\(session.selectedSkin)_0")
-        car.size = CGSize(width: 30, height: 27)  // 40x36 art at 0.75
-        car.anchorPoint = CGPoint(x: 20.5 / 40, y: 1 - 22.5 / 36)  // anchor = body centre
-        car.zPosition = 10
-        world.addChild(car)
+        bee.texture = tex("bee_\(session.selectedSkin)_0")
+        bee.size = CGSize(width: 30, height: 27)  // 40x36 art at 0.75
+        bee.anchorPoint = CGPoint(x: 20.5 / 40, y: 1 - 22.5 / 36)  // anchor = body centre
+        bee.zPosition = 10
+        world.addChild(bee)
         for x in [CGFloat(-15)] {
             let e = makeFlame()
             e.position = CGPoint(x: x, y: -2)
             e.zPosition = -1
-            car.addChild(e); flames.append(e)
+            bee.addChild(e); flames.append(e)
         }
         bubble.texture = tex("bubble"); bubble.size = CGSize(width: 44, height: 44)
         bubble.alpha = 0; bubble.zPosition = 2
         bubble.run(.repeatForever(.sequence([.scale(to: 1.06, duration: 0.4), .scale(to: 0.96, duration: 0.4)])))
-        car.addChild(bubble)
+        bee.addChild(bubble)
         resetRun()
     }
 
@@ -207,30 +207,30 @@ final class GameScene: SKScene {
     // MARK: - Run control
 
     func resetRun(continuing: Bool = false) {
-        for p in pylons { p.node.removeFromParent() }
-        pylons = []
-        carY = H * 0.56; vy = 0
+        for p in stalks { p.node.removeFromParent() }
+        stalks = []
+        beeY = H * 0.56; vy = 0
         shield = session.startShield
         bubble.alpha = shield ? 0.9 : 0
         boostT = 0; invuln = 0; timeScale = 1; dyingTime = 0; runTime = 0
         progress = continuing ? 0 : CGFloat(session.startProgress)
         sinceSpawn = CGFloat(Difficulty.spacing(score: 0)) - 70
         lastGapY = nil; spawned = 0; nextPowerAt = Int.random(in: 4...6)
-        car.removeAllActions(); car.zRotation = 0; car.alpha = 1
+        bee.removeAllActions(); bee.zRotation = 0; bee.alpha = 1
         for f in flames { f.particleColorSequence = flameColors(boost: false); f.particleBirthRate = 50 }
         applySkin()
         if continuing {
             shield = false; bubble.alpha = 0
             invuln = 2.0
-            popup(String(localized: "fx.continue"), at: CGPoint(x: carX, y: carY + 18), color: UIColor(red: 1, green: 0.85, blue: 0.3, alpha: 1))
+            popup(String(localized: "fx.continue"), at: CGPoint(x: beeX, y: beeY + 18), color: UIColor(red: 1, green: 0.85, blue: 0.3, alpha: 1))
         }
     }
 
     func applySkin() {
         let id = session.selectedSkin
         let frames = [0, 1, 2, 1].map { tex("bee_\(id)_\($0)") }
-        car.texture = frames[0]
-        car.run(.repeatForever(.animate(with: frames, timePerFrame: 0.045)), withKey: "wings")
+        bee.texture = frames[0]
+        bee.run(.repeatForever(.animate(with: frames, timePerFrame: 0.045)), withKey: "wings")
     }
 
     func activateBoost(seconds: CGFloat) {
@@ -270,12 +270,12 @@ final class GameScene: SKScene {
         let dt = raw * timeScale
         clock += raw
         var scroll: CGFloat = 38
-        car.isHidden = session.phase == .menu  // the logo already shows the bee on the menu
+        bee.isHidden = session.phase == .menu  // the logo already shows the bee on the menu
         switch session.phase {
         case .menu, .ready:
-            carY = H * 0.56 + sin(clock * 3) * 4
-            car.zRotation = sin(clock * 3) * 0.05
-            car.position = CGPoint(x: session.phase == .menu ? W * 0.5 : carX, y: carY)
+            beeY = H * 0.56 + sin(clock * 3) * 4
+            bee.zRotation = sin(clock * 3) * 0.05
+            bee.position = CGPoint(x: session.phase == .menu ? W * 0.5 : beeX, y: beeY)
         case .playing:
             scroll = step(dt)
         case .dying:
@@ -288,7 +288,7 @@ final class GameScene: SKScene {
     }
 
     private func nextGapY() -> CGFloat {
-        pylons.first { !$0.broken && $0.node.position.x + 12 > carX - 10 }?.gapY ?? H * 0.56
+        stalks.first { !$0.broken && $0.node.position.x + 12 > beeX - 10 }?.gapY ?? H * 0.56
     }
 
     private func step(_ dt: CGFloat) -> CGFloat {
@@ -304,42 +304,42 @@ final class GameScene: SKScene {
         }
         if invuln > 0 {
             invuln -= dt
-            car.alpha = invuln > 0 ? (Int(invuln * 20) % 2 == 0 ? 0.4 : 1) : 1
+            bee.alpha = invuln > 0 ? (Int(invuln * 20) % 2 == 0 ? 0.4 : 1) : 1
         }
         if boostT > 0 {
-            vy = (nextGapY() - carY) * 6
+            vy = (nextGapY() - beeY) * 6
         } else {
-            if session.autopilot, carY < nextGapY() - 8, vy < 10 { flap() }
+            if session.autoFly, beeY < nextGapY() - 8, vy < 10 { flap() }
             vy = max(vy - gravity * dt, -330)
         }
-        carY += vy * dt
-        if carY > H - 10 { carY = H - 10; vy = min(vy, 0) }
-        if carY - hitR < floorH {
+        beeY += vy * dt
+        if beeY > H - 10 { beeY = H - 10; vy = min(vy, 0) }
+        if beeY - hitR < floorH {
             if session.godMode || boostT > 0 || invuln > 0 {
-                carY = floorH + hitR; vy = flapV * 0.7
+                beeY = floorH + hitR; vy = flapV * 0.7
             } else {
                 crash(); return 0
             }
         }
-        car.position = CGPoint(x: carX, y: carY)
-        car.zRotation = max(-0.55, min(0.35, vy / 520))
+        bee.position = CGPoint(x: beeX, y: beeY)
+        bee.zRotation = max(-0.55, min(0.35, vy / 520))
         if let after = session.crashAfter, runTime > CGFloat(after) { session.crashAfter = nil; crash(); return 0 }
 
         sinceSpawn += speed * dt
-        if sinceSpawn >= CGFloat(Difficulty.spacing(score: score)) { sinceSpawn = 0; spawnPylon() }
+        if sinceSpawn >= CGFloat(Difficulty.spacing(score: score)) { sinceSpawn = 0; spawnStalk() }
 
-        for p in pylons {
+        for p in stalks {
             p.node.position.x -= speed * dt
             if p.amp > 0 { p.phase += dt * 1.4; p.gapY = p.baseGapY + sin(p.phase) * p.amp; p.layout() }
             let px = p.node.position.x
-            if let pk = p.pickup, abs(px - carX) < 12, abs(p.gapY - carY) < 14 { collect(p, pk) }
+            if let pk = p.pickup, abs(px - beeX) < 12, abs(p.gapY - beeY) < 14 { collect(p, pk) }
             if !p.broken, hits(p) {
                 hit(p)
                 if session.phase != .playing { return 0 }
             }
-            if !p.passed, px + 12 < carX - 10 { p.passed = true; pass(p) }
+            if !p.passed, px + 12 < beeX - 10 { p.passed = true; pass(p) }
         }
-        pylons.removeAll { p in
+        stalks.removeAll { p in
             guard p.node.position.x < -30 else { return false }
             p.node.removeFromParent(); return true
         }
@@ -349,11 +349,11 @@ final class GameScene: SKScene {
 
     /// Circle (radius hitR) vs the two stalk rectangles: half-width 11 (the flower-cap overhang is forgiven),
     /// running from the gap edge away from the gap.
-    private func hits(_ p: Pylon) -> Bool {
-        let dx = max(0, abs(p.node.position.x - carX) - 11)
+    private func hits(_ p: Stalk) -> Bool {
+        let dx = max(0, abs(p.node.position.x - beeX) - 11)
         let top = p.gapY + p.gap / 2, bottom = p.gapY - p.gap / 2
-        let dyTop = max(0, top - carY)        // vertical distance to the top stalk
-        let dyBottom = max(0, carY - bottom)  // vertical distance to the bottom stalk
+        let dyTop = max(0, top - beeY)        // vertical distance to the top stalk
+        let dyBottom = max(0, beeY - bottom)  // vertical distance to the bottom stalk
         return hypot(dx, dyTop) < hitR || hypot(dx, dyBottom) < hitR
     }
 
@@ -362,22 +362,22 @@ final class GameScene: SKScene {
         dyingTime += raw
         if dyingTime > 0.45 { timeScale = 1 }
         vy -= gravity * dt
-        carY += vy * dt
-        if carY < floorH + hitR { carY = floorH + hitR; vy = 0; car.removeAction(forKey: "spin") }
-        car.position.y = carY
+        beeY += vy * dt
+        if beeY < floorH + hitR { beeY = floorH + hitR; vy = 0; bee.removeAction(forKey: "spin") }
+        bee.position.y = beeY
         if dyingTime > 1.25 { session.finishRun() }
     }
 
     // MARK: - Spawning
 
-    private func spawnPylon() {
+    private func spawnStalk() {
         let score = session.difficultyScore
         let gap = CGFloat(Difficulty.gap(score: score))
         let minY = floorH + gap / 2 + 16, maxY = H - gap / 2 - 26
         var y = CGFloat.random(in: minY...max(minY, maxY))
         if let last = lastGapY { y = min(max(y, last - 110), last + 110) }
         lastGapY = y
-        let p = Pylon(gap: gap, gapY: y)
+        let p = Stalk(gap: gap, gapY: y)
         buildPart(p.top, up: true)
         buildPart(p.bottom, up: false)
         p.node.position = CGPoint(x: W + 20, y: 0)
@@ -410,20 +410,20 @@ final class GameScene: SKScene {
         }
         p.layout()
         world.addChild(p.node)
-        pylons.append(p)
+        stalks.append(p)
     }
 
     private func buildPart(_ part: SKNode, up: Bool) {
         let dir: CGFloat = up ? 1 : -1
-        let cap = sprite("pylon_cap"); cap.anchorPoint = CGPoint(x: 0.5, y: 0); cap.yScale = dir; cap.zPosition = 2
+        let cap = sprite("stalk_cap"); cap.anchorPoint = CGPoint(x: 0.5, y: 0); cap.yScale = dir; cap.zPosition = 2
         part.addChild(cap)
         let beams = SKNode(); beams.zPosition = 1
         part.addChild(beams)
         for i in 0..<(Int(H / 32) + 2) {
-            let seg = sprite("pylon_seg"); seg.anchorPoint = CGPoint(x: 0.5, y: 0); seg.yScale = dir
+            let seg = sprite("stalk_seg"); seg.anchorPoint = CGPoint(x: 0.5, y: 0); seg.yScale = dir
             seg.position.y = dir * (8 + CGFloat(i) * 32)
             part.addChild(seg)
-            let beam = sprite("pylon_beam"); beam.anchorPoint = CGPoint(x: 0.5, y: 0); beam.yScale = dir
+            let beam = sprite("stalk_beam"); beam.anchorPoint = CGPoint(x: 0.5, y: 0); beam.yScale = dir
             beam.position = seg.position; beam.blendMode = .add
             beams.addChild(beam)
         }
@@ -438,12 +438,12 @@ final class GameScene: SKScene {
 
     // MARK: - Events
 
-    private func pass(_ p: Pylon) {
+    private func pass(_ p: Stalk) {
         var points = boostT > 0 ? 2 : 1
-        if boostT <= 0, !p.broken, abs(carY - p.gapY) < 7 {
+        if boostT <= 0, !p.broken, abs(beeY - p.gapY) < 7 {
             points += 1
             session.perfects += 1
-            popup(String(localized: "fx.perfect"), at: CGPoint(x: carX, y: carY + 14), color: UIColor(red: 1, green: 0.45, blue: 0.7, alpha: 1))
+            popup(String(localized: "fx.perfect"), at: CGPoint(x: beeX, y: beeY + 14), color: UIColor(red: 1, green: 0.45, blue: 0.7, alpha: 1))
             SoundFX.shared.play("perfect", volume: 0.7)
             Haptics.impact(.medium, 0.6)
         } else {
@@ -452,7 +452,7 @@ final class GameScene: SKScene {
         session.score += points
     }
 
-    private func collect(_ p: Pylon, _ pk: SKSpriteNode) {
+    private func collect(_ p: Stalk, _ pk: SKSpriteNode) {
         let at = CGPoint(x: p.node.position.x, y: p.gapY)
         pk.removeFromParent(); p.pickup = nil
         switch p.kind {
@@ -477,7 +477,7 @@ final class GameScene: SKScene {
         }
     }
 
-    private func hit(_ p: Pylon) {
+    private func hit(_ p: Stalk) {
         if boostT > 0 {
             shatter(p); SoundFX.shared.play("pop", volume: 0.6); shake(2, 0.15)
         } else if invuln > 0 || session.godMode {
@@ -485,16 +485,16 @@ final class GameScene: SKScene {
         } else if shield {
             shield = false; session.shieldOn = false
             bubble.run(.fadeOut(withDuration: 0.1))
-            burst(at: car.position, color: UIColor(red: 0.8, green: 0.93, blue: 1, alpha: 1), count: 40)
+            burst(at: bee.position, color: UIColor(red: 0.8, green: 0.93, blue: 1, alpha: 1), count: 40)
             shatter(p); invuln = 1.0
             SoundFX.shared.play("pop"); Haptics.impact(.heavy, 0.8); shake(3.5, 0.25)
-            popup(String(localized: "fx.saved"), at: CGPoint(x: carX, y: carY + 16), color: UIColor(red: 0.75, green: 0.6, blue: 1, alpha: 1))
+            popup(String(localized: "fx.saved"), at: CGPoint(x: beeX, y: beeY + 16), color: UIColor(red: 0.75, green: 0.6, blue: 1, alpha: 1))
         } else {
             crash()
         }
     }
 
-    private func shatter(_ p: Pylon) {
+    private func shatter(_ p: Stalk) {
         p.broken = true
         let x = p.node.position.x
         burst(at: CGPoint(x: x, y: p.gapY + p.gap / 2), color: UIColor(red: 1, green: 0.8, blue: 0.3, alpha: 1), count: 30)
@@ -507,14 +507,14 @@ final class GameScene: SKScene {
         session.crashed()
         SoundFX.shared.play("crash")
         Haptics.impact(.heavy)
-        burst(at: car.position, color: UIColor(red: 1, green: 0.75, blue: 0.25, alpha: 1), count: 90, speed: 90)
-        burst(at: car.position, color: .white, count: 30, speed: 50)
+        burst(at: bee.position, color: UIColor(red: 1, green: 0.75, blue: 0.25, alpha: 1), count: 90, speed: 90)
+        burst(at: bee.position, color: .white, count: 30, speed: 50)
         shake(6, 0.5)
         timeScale = 0.35
         vy = 130; dyingTime = 0
-        bubble.alpha = 0; car.alpha = 1
+        bubble.alpha = 0; bee.alpha = 1
         for f in flames { f.particleBirthRate = 0 }
-        car.run(.repeatForever(.rotate(byAngle: -7, duration: 1)), withKey: "spin")
+        bee.run(.repeatForever(.rotate(byAngle: -7, duration: 1)), withKey: "spin")
     }
 
     // MARK: - FX
