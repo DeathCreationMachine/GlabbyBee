@@ -5,6 +5,8 @@ name: TestFlight
 #   ASC_ISSUER_ID   App Store Connect issuer ID
 #   ASC_KEY_P8      Contents of AuthKey_XXXX.p8 (raw PEM or base64)
 #   APPLE_TEAM_ID   10-character Apple Developer Team ID
+# Optional:
+#   APPODEAL_APP_KEY  Appodeal App Key for Glabby Bee (empty = build ships with ads off)
 on:
   workflow_dispatch:
     inputs:
@@ -29,6 +31,7 @@ jobs:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPODEAL_APP_KEY: ${{ secrets.APPODEAL_APP_KEY }}
     steps:
       - uses: actions/checkout@v4
 
@@ -44,6 +47,7 @@ jobs:
             if [ -z "${!name}" ]; then echo "::error::Missing secret $name"; missing=1; fi
           done
           if [ -z "$ASC_KEY_P8" ]; then echo "::error::Missing secret ASC_KEY_P8"; missing=1; fi
+          if [ -z "$APPODEAL_APP_KEY" ]; then echo "::warning::APPODEAL_APP_KEY not set: this build ships with ads off"; else echo "APPODEAL_APP_KEY: set"; fi
           exit $missing
 
       - name: Select Xcode
@@ -93,6 +97,7 @@ jobs:
             OTHER_CODE_SIGN_FLAGS="--keychain $CI_KEYCHAIN" \
             'PROVISIONING_PROFILE_SPECIFIER=$(CI_PROFILE_$(TARGET_NAME))' \
             "CI_PROFILE_GlabbyBee=glabbybee AppStore CI" \
+            APPODEAL_APP_KEY="$APPODEAL_APP_KEY" \
             CURRENT_PROJECT_VERSION="${{ inputs.build_number }}" "${version_args[@]}" \
             2>&1 | tee archive.log | grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)" || true
           grep -q "ARCHIVE SUCCEEDED" archive.log

@@ -26,7 +26,7 @@ final class AdFlowTests: XCTestCase {
 
     func testNoFillBlankAdTimesOutAndRestores() async {
         let (f, c) = makeFlow()
-        XCTAssertTrue(f.begin())            // Unity never calls back: blank black ad
+        XCTAssertTrue(f.begin())            // the SDK never calls back: blank black ad
         try? await Task.sleep(for: .milliseconds(400))
         XCTAssertEqual(c.restored, [.timedOut])
         XCTAssertFalse(f.inFlight)
@@ -59,9 +59,18 @@ final class AdFlowTests: XCTestCase {
 }
 
 @MainActor
-final class UnityAdViewCleanupTests: XCTestCase {
-    func testOnlyUnityAdContainersAreRecognised() {
-        XCTAssertFalse(Ads.isUnityAd(UIView()))
-        XCTAssertFalse(Ads.isUnityAd(UIViewController()))
+final class AppodealConfigTests: XCTestCase {
+    func testMissingOrUnexpandedAppKeyMeansAdsOff() {
+        XCTAssertEqual(MonetizationConfig.cleanKey(nil), "")
+        XCTAssertEqual(MonetizationConfig.cleanKey("   "), "")
+        XCTAssertEqual(MonetizationConfig.cleanKey("$(APPODEAL_APP_KEY)"), "")
+        XCTAssertEqual(MonetizationConfig.cleanKey(" abc123 "), "abc123")
+    }
+
+    func testStartIsANoOpWithoutAppKey() {
+        guard !MonetizationConfig.adsConfigured else { return }   // CI builds carry no key
+        Ads.shared.startIfNeeded()
+        XCTAssertFalse(Ads.shared.started)
+        XCTAssertFalse(Ads.shared.ready)
     }
 }

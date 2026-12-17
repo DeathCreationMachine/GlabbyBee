@@ -1,25 +1,32 @@
 import AppTrackingTransparency
-@preconcurrency import UnityAds
+@preconcurrency import Appodeal
 import StoreKit
 import SwiftUI
 import UIKit
 
-/// All ad / IAP identifiers in one place (Unity Ads, iOS project from the Unity dashboard).
+/// All ad / IAP identifiers in one place. Ads are served by Appodeal (mediation SDK, iOS app from the Appodeal dashboard).
 enum MonetizationConfig {
-    static let unityGameID = "800494684"
-    static let bannerPlacement = "Banner_iOS"
-    static let interstitialPlacement = "Interstitial_iOS"
+    /// Appodeal App Key. Injected at build time from the `APPODEAL_APP_KEY` build setting (GitHub secret in
+    /// testflight.yml) through Info.plist. Empty = ads off: the game runs normally, the SDK is never started.
+    static let appodealAppKey: String = cleanKey(Bundle.main.object(forInfoDictionaryKey: "AppodealAppKey") as? String)
+    static var adsConfigured: Bool { !appodealAppKey.isEmpty }
     /// Test ads: always in Debug; in other builds only when launched with `-adsTestMode YES`.
     /// Production ads in Release / TestFlight / App Store otherwise.
     #if DEBUG
-    static let unityTestMode = true
+    static let adsTestMode = true
     #else
-    static var unityTestMode: Bool { UserDefaults.standard.bool(forKey: "adsTestMode") }
+    static var adsTestMode: Bool { UserDefaults.standard.bool(forKey: "adsTestMode") }
     #endif
     static let interstitialEveryNGameOvers = 3
     static let interstitialMinSeconds: TimeInterval = 90                      // frequency cap
     static let removeAdsID = "com.khalidsaif.glabbybee.removeads"
     static let continueID = "com.khalidsaif.glabbybee.continue"
+
+    /// Empty strings and unexpanded build settings (`$(APPODEAL_APP_KEY)`) count as "not configured".
+    static func cleanKey(_ raw: String?) -> String {
+        guard let s = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !s.isEmpty, !s.hasPrefix("$(") else { return "" }
+        return s
+    }
 }
 
 // MARK: - StoreKit 2
@@ -91,11 +98,10 @@ final class Store {
         await refreshEntitlements()
     }
 }
-
-// MARK: - Unity Ads
+// MARK: - Ad flow
 
 /// Decides whether an interstitial may be shown, and guarantees the game is restored afterwards.
-/// Pure logic (no Unity types) so it can be unit-tested with a simulated ad failure.
+/// Pure logic (no ad SDK types) so it can be unit-tested with a simulated ad failure.
 @MainActor
 final class AdFlow {
     enum Outcome: Equatable { case completed, failed, timedOut, cancelled }
@@ -137,13 +143,14 @@ final class AdFlow {
     }
 }
 
+
+// MARK: - Appodeal
+
 @MainActor
-final class Ads: NSObject, UADSInterstitialShowDelegate {
+final class Ads: NSObject, AppodealInitializationDelegate, AppodealInterstitialDelegate {
     static let shared = Ads()
     private(set) var started = false
     private(set) var ready = false
-    private var interstitial: UADSInterstitialAd?
-    private var loadingInterstitial = false
     private var gameOvers = 0
     private var lastShown = Date.distantPast
     var disabled = false
@@ -155,132 +162,69 @@ final class Ads: NSObject, UADSInterstitialShowDelegate {
     override init() {
         super.init()
         flow.onWillShow = { [weak self] in self?.session?.scene?.pauseForAd() }
-        flow.onRestore = { [weak self] outcome in
+        flow.onRestore = { [weak self] _ in
             guard let self else { return }
-            if outcome != .completed { self.dismissStrayAdController() }   // Unity closes its own ad after a normal end
             self.session?.scene?.resumeAfterAd()
             self.session?.adFinished()
-            self.loadInterstitial()    // preload the next one
+            // Appodeal autocaches the next interstitial by itself.
         }
     }
 
-    /// ATT prompt first (Unity: request ATT before initializing), then initialize the SDK. Safe to call more than once.
+    /// ATT prompt first, then initialize Appodeal. No-op without an App Key, in UI-test scenarios, or after the
+    /// first call, so the game always runs normally when ads are not configured.
     func startIfNeeded() {
-        guard !disabled, !started else { return }
+        guard !disabled, !started, MonetizationConfig.adsConfigured else { return }
         started = true
-        ATTrackingManager.requestTrackingAuthorization { @Sendable status in
-            let granted = status == .authorized
+        ATTrackingManager.requestTrackingAuthorization { @Sendable _ in
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { Ads.shared.initialize(consent: granted) }
+                MainActor.assumeIsolated { Ads.shared.initializeSDK() }
             }
         }
     }
 
-    private func initialize(consent: Bool) {
-        let config = UADSInitializationConfigurationBuilder(gameId: MonetizationConfig.unityGameID)
-            .with(testMode: MonetizationConfig.unityTestMode)
-            .build()
-        UnityAds.initialize(config) { @Sendable error in
-            let failed = error != nil
-            DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    // Privacy signals go in after initialization, per Unity's docs: opt-in (GDPR / ATT) and opt-out (US state laws).
-                    UnityAds.setUserConsent(consent)
-                    UnityAds.setUserOptOut(!consent)
-                    guard !failed else { return }
-                    Ads.shared.ready = true
-                    Ads.shared.loadInterstitial()
-                    NotificationCenter.default.post(name: .adsReady, object: nil)
-                }
-            }
-        }
+    private func initializeSDK() {
+        Appodeal.setTestingEnabled(MonetizationConfig.adsTestMode)
+        Appodeal.setInitializationDelegate(self)
+        Appodeal.setInterstitialDelegate(self)
+        Appodeal.setAutocache(true, types: .interstitial)
+        Appodeal.initialize(withApiKey: MonetizationConfig.appodealAppKey, types: [.interstitial, .banner])
     }
 
-    /// Loads the next interstitial. A failed / no-fill load just leaves `interstitial` nil, so nothing is ever shown.
-    func loadInterstitial() {
-        guard !disabled, ready, interstitial == nil, !loadingInterstitial else { return }
-        loadingInterstitial = true
-        let config = UADSLoadConfigurationBuilder(placementId: MonetizationConfig.interstitialPlacement).build()
-        UADSInterstitialAd.load(config) { @Sendable ad, error in
-            let box = UncheckedBox(value: ad)  // the SDK calls back on the main thread
-            let failed = error != nil
-            DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    Ads.shared.loadingInterstitial = false
-                    Ads.shared.interstitial = failed ? nil : box.value
-                }
-            }
-        }
+    private func didInitialize() {
+        guard !ready else { return }
+        ready = true
+        NotificationCenter.default.post(name: .adsReady, object: nil)
     }
 
     /// Called on every game over; shows an interstitial on every Nth one, respecting the time cap.
-    /// Only ever shows an ad that is already loaded; otherwise the game over screen simply stays up.
+    /// Only ever shows an ad that is already cached; otherwise the game over screen simply stays up.
     func gameOver(noAds: Bool) {
         guard !disabled, !noAds, ready else { return }
         gameOvers += 1
         guard gameOvers % MonetizationConfig.interstitialEveryNGameOvers == 0,
               Date().timeIntervalSince(lastShown) > MonetizationConfig.interstitialMinSeconds else { return }
-        guard let ad = interstitial else { loadInterstitial(); return }          // not loaded -> skip, try to load for next time
+        guard Appodeal.isReadyForShow(with: .interstitial) else { return }        // not cached -> skip this time
         // The player may already have tapped Play / Menu during the 0.7 s delay: don't cover live gameplay.
         guard session == nil || session?.phase == .over else { return }
         guard UIApplication.shared.applicationState == .active, let top = Ads.topViewController() else { return }
         guard flow.begin() else { return }
         lastShown = Date()
-        interstitial = nil
-        ad.show(UADSShowConfigurationBuilder().with(viewController: top).build(), delegate: self)
+        if !Appodeal.showAd(.interstitial, rootViewController: top) { flow.adFailed() }
     }
 
-    /// Takes down anything Unity left covering the game: a presented ad controller, or an ad container it put
-    /// straight into one of the app's windows. Only Unity's own views are touched, and only during an ad attempt.
-    private func dismissStrayAdController() {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        for scene in scenes {
-            for window in scene.windows {
-                Ads.removeUnityAdViews(in: window, screen: window.bounds.size)
-                if let root = window.rootViewController { Ads.dismissUnityPresented(from: root) }
-            }
-        }
+    // MARK: AppodealInitializationDelegate
+    nonisolated func appodealSDKDidInitialize() {
+        Task { @MainActor in Ads.shared.didInitialize() }
     }
 
-    /// Called when the app becomes active and no ad attempt is in flight.
-    func removeLeftoverAdViews() {
-        guard !flow.inFlight else { return }
-        dismissStrayAdController()
-    }
-
-    static func isUnityAd(_ obj: AnyObject) -> Bool {
-        let name = NSStringFromClass(type(of: obj))
-        return name.contains("UnityAds") && name.contains("WebViewContainer")
-    }
-
-    private static func removeUnityAdViews(in view: UIView, screen: CGSize) {
-        for sub in view.subviews {
-            // Only full-screen containers are interstitials; the 320x50 banner on the menu / game-over screen is kept.
-            if isUnityAd(sub), sub.bounds.width >= screen.width * 0.9, sub.bounds.height >= screen.height * 0.9 {
-                sub.removeFromSuperview()
-            } else {
-                removeUnityAdViews(in: sub, screen: screen)
-            }
-        }
-    }
-
-    private static func dismissUnityPresented(from vc: UIViewController) {
-        guard let presented = vc.presentedViewController else { return }
-        if isUnityAd(presented) {
-            vc.dismiss(animated: false)
-        } else {
-            dismissUnityPresented(from: presented)
-        }
-    }
-
-    nonisolated func showDidStart(_ unityAd: UADSInterstitialAd) {
+    // MARK: AppodealInterstitialDelegate
+    nonisolated func interstitialWillPresent() {
         Task { @MainActor in Ads.shared.flow.adStarted() }
     }
-    nonisolated func showDidClick(_ unityAd: UADSInterstitialAd) {}
-    nonisolated func showDidComplete(_ unityAd: UADSInterstitialAd, with finishState: UADSShowFinishState) {
-        Task { @MainActor in Ads.shared.flow.adCompleted() }   // covers both "completed" and "skipped"
+    nonisolated func interstitialDidDismiss() {
+        Task { @MainActor in Ads.shared.flow.adCompleted() }
     }
-    nonisolated func showDidFail(_ unityAd: UADSInterstitialAd, error: any UnityAdsError) {
+    nonisolated func interstitialDidFailToPresent() {
         Task { @MainActor in Ads.shared.flow.adFailed() }
     }
 
@@ -294,37 +238,28 @@ final class Ads: NSObject, UADSInterstitialShowDelegate {
     }
 }
 
-struct UncheckedBox<T>: @unchecked Sendable { let value: T }
-
 extension Notification.Name { static let adsReady = Notification.Name("adsReady") }
 
-/// Loads a 320x50 Unity banner with the SDK's current banner API. (The legacy UADSBannerView.load() in 4.22.0
-/// throws NSInvalidArgumentException on a nil options argument and crashed the app at launch in build 3.)
+/// A 320x50 Appodeal banner (APDBannerView, custom placement). Only shown once an ad has actually loaded,
+/// so a no-fill never leaves an empty or black box on screen.
 @MainActor @Observable
-final class BannerModel: NSObject, UADSBannerAdDelegate {
-    var ad: UADSBannerAd?
-    @ObservationIgnored private var loading = false
+final class BannerModel: NSObject, APDBannerViewDelegate {
+    var loaded = false
+    @ObservationIgnored private(set) var view: APDBannerView?
 
     func load() {
-        guard !loading, ad == nil, Ads.shared.ready, !Ads.shared.disabled else { return }
-        loading = true
-        let config = UADSBannerLoadConfigurationBuilder(placementId: MonetizationConfig.bannerPlacement,
-                                                        bannerSize: CGSize(width: 320, height: 50),
-                                                        delegate: self).build()
-        UADSBannerAd.load(config) { @Sendable loaded, _ in
-            let box = UncheckedBox(value: loaded)
-            DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    self.loading = false
-                    self.ad = box.value
-                }
-            }
-        }
+        guard view == nil, Ads.shared.ready, !Ads.shared.disabled, let root = Ads.topViewController() else { return }
+        let banner = APDBannerView(size: kAppodealUnitSize_320x50, rootViewController: root)
+        banner.usesSmartSizing = false
+        banner.frame = CGRect(x: 0, y: 0, width: 320, height: 50)
+        banner.delegate = self
+        view = banner
+        banner.loadAd()
     }
 
-    nonisolated func bannerImpression(_ banner: UADSBannerAd) {}
-    nonisolated func bannerDidClick(_ banner: UADSBannerAd) {}
-    nonisolated func bannerDidFailShow(_ banner: UADSBannerAd, error: any UnityAdsError) {}
+    nonisolated func bannerViewDidLoadAd(_ bannerView: APDBannerView, isPrecache precache: Bool) {
+        Task { @MainActor in self.loaded = true }
+    }
 }
 
 struct BannerHost: UIViewRepresentable {
@@ -341,17 +276,15 @@ struct BannerHost: UIViewRepresentable {
 /// Only used on the menu and game-over screens.
 struct BannerSlot: View {
     let noAds: Bool
-    @State private var ready = Ads.shared.ready
     @State private var model = BannerModel()
     var body: some View {
         Group {
-            if !noAds, !Ads.shared.disabled, ready, let ad = model.ad {
-                BannerHost(adView: ad.view).frame(width: 320, height: 50)
+            if !noAds, !Ads.shared.disabled, model.loaded, let ad = model.view {
+                BannerHost(adView: ad).frame(width: 320, height: 50)
             }
         }
         .onAppear { if !noAds { model.load() } }
         .onReceive(NotificationCenter.default.publisher(for: .adsReady)) { _ in
-            ready = true
             if !noAds { model.load() }
         }
     }

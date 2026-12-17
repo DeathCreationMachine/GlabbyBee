@@ -67,6 +67,7 @@ jobs:
           set -o pipefail
           xcodebuild build -project GlabbyBee.xcodeproj -scheme GlabbyBee -configuration Release \
             -destination "id=${{ steps.sim.outputs.id }}" -derivedDataPath DerivedDataRelease $SIM_SIGNING \
+            APPODEAL_APP_KEY="${{ secrets.APPODEAL_APP_KEY }}" \
             2>&1 | tee ci-artifacts/build-release.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" ci-artifacts/build-release.log
           Scripts/smoke_launch.sh "${{ steps.sim.outputs.id }}" DerivedDataRelease/Build/Products/Release-iphonesimulator/GlabbyBee.app 15 2>&1 | tee ci-artifacts/smoke.log

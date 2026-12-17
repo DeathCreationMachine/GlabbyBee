@@ -40,7 +40,6 @@ struct RootView: View {
             // Safety net: returning from a full-screen ad (or the background) must never leave the scene paused.
             if phase == .active, !Ads.shared.flow.inFlight {
                 scene?.resumeAfterAd()
-                Ads.shared.removeLeftoverAdViews()   // a black Unity ad view left behind after the ad ended
             }
         }
         .sheet(isPresented: $session.showHive) { HiveView(session: session) }
