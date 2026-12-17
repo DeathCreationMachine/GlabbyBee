@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct NeonSkywayApp: App {
+struct GlabbyBeeApp: App {
     var body: some Scene {
         WindowGroup { RootView() }
     }

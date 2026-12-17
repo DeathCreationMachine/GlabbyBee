@@ -86,25 +86,25 @@ jobs:
           set -o pipefail
           version_args=()
           if [ -n "${{ inputs.marketing_version }}" ]; then version_args=(MARKETING_VERSION="${{ inputs.marketing_version }}"); fi
-          xcodebuild archive -project NeonSkyway.xcodeproj -scheme NeonSkyway -configuration Release \
-            -destination "generic/platform=iOS" -archivePath "$RUNNER_TEMP/NeonSkyway.xcarchive" \
+          xcodebuild archive -project GlabbyBee.xcodeproj -scheme GlabbyBee -configuration Release \
+            -destination "generic/platform=iOS" -archivePath "$RUNNER_TEMP/GlabbyBee.xcarchive" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Manual \
             CODE_SIGN_IDENTITY="Apple Distribution" \
             OTHER_CODE_SIGN_FLAGS="--keychain $CI_KEYCHAIN" \
             'PROVISIONING_PROFILE_SPECIFIER=$(CI_PROFILE_$(TARGET_NAME))' \
-            "CI_PROFILE_NeonSkyway=glabbybee AppStore CI" \
+            "CI_PROFILE_GlabbyBee=glabbybee AppStore CI" \
             CURRENT_PROJECT_VERSION="${{ inputs.build_number }}" "${version_args[@]}" \
             2>&1 | tee archive.log | grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)" || true
           grep -q "ARCHIVE SUCCEEDED" archive.log
-          for b in "$RUNNER_TEMP"/NeonSkyway.xcarchive/Products/Applications/*.app "$RUNNER_TEMP"/NeonSkyway.xcarchive/Products/Applications/*.app/PlugIns/*.appex; do
+          for b in "$RUNNER_TEMP"/GlabbyBee.xcarchive/Products/Applications/*.app "$RUNNER_TEMP"/GlabbyBee.xcarchive/Products/Applications/*.app/PlugIns/*.appex; do
             echo "== entitlements: $(basename "$b")"; codesign -d --entitlements - --xml "$b" 2>/dev/null | plutil -p - || true
           done
 
       - name: Verify archive (embedded frameworks, rpaths, plist)
         run: |
-          app=$(ls -d "$RUNNER_TEMP"/NeonSkyway.xcarchive/Products/Applications/*.app | head -1)
+          app=$(ls -d "$RUNNER_TEMP"/GlabbyBee.xcarchive/Products/Applications/*.app | head -1)
           echo "== Frameworks:"; ls "$app/Frameworks" 2>/dev/null || echo "(none)"
-          echo "== linked libraries:"; otool -L "$app/NeonSkyway" | tail -n +2 | awk '{print $1}' | tee "$RUNNER_TEMP/libs.txt"
+          echo "== linked libraries:"; otool -L "$app/GlabbyBee" | tail -n +2 | awk '{print $1}' | tee "$RUNNER_TEMP/libs.txt"
           fail=0
           for rp in $(grep '^@rpath/' "$RUNNER_TEMP/libs.txt" | sed 's#@rpath/##'); do
             case "$rp" in libswift*|libclang*) continue;; esac   # Swift runtime libs live in the OS on iOS 18+
@@ -136,7 +136,7 @@ jobs:
             <key>manageAppVersionAndBuildNumber</key><false/>
           </dict></plist>
           PLIST
-          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/NeonSkyway.xcarchive" \
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/GlabbyBee.xcarchive" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
             -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             2>&1 | tee export.log | grep -E "error:|EXPORT (SUCCEEDED|FAILED)|Upload" || true
