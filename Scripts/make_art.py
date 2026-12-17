@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Procedural pixel art for Glabby Bee. Every pixel is drawn here from code (seeded RNG); no third-party art.
-Outputs native-resolution PNGs into NeonSkyway/Resources/Art (SpriteKit scales them with nearest filtering)
+Outputs native-resolution PNGs into GlabbyBee/Resources/Art (SpriteKit scales them with nearest filtering)
 and the 1024 app icon. (The Art/Resources folder keeps its old path; only the content is bee-themed.)"""
 import random, math, os
 from PIL import Image, ImageDraw
-OUT = os.path.join(os.path.dirname(__file__), "..", "NeonSkyway", "Resources", "Art")
-ICON = os.path.join(os.path.dirname(__file__), "..", "NeonSkyway", "Resources", "Assets.xcassets", "AppIcon.appiconset")
+OUT = os.path.join(os.path.dirname(__file__), "..", "GlabbyBee", "Resources", "Art")
+ICON = os.path.join(os.path.dirname(__file__), "..", "GlabbyBee", "Resources", "Assets.xcassets", "AppIcon.appiconset")
 os.makedirs(OUT, exist_ok=True)
 R = random.Random(11)
 def hexc(h, a=255): h = h.lstrip("#"); return tuple(int(h[i:i+2], 16) for i in (0, 2, 4)) + (a,)

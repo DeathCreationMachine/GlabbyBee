@@ -1,5 +1,5 @@
 import XCTest
-@testable import NeonSkyway
+@testable import GlabbyBee
 
 final class RulesTests: XCTestCase {
     func testDifficultyRampsAndCaps() {

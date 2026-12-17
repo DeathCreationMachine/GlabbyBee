@@ -2,7 +2,7 @@
 """Synthesizes all Glabby Bee SFX and the music loop from math (numpy). No samples, no third-party audio."""
 import numpy as np, wave, os, subprocess
 SR = 22050
-OUT = os.path.join(os.path.dirname(__file__), "..", "NeonSkyway", "Resources", "Audio")
+OUT = os.path.join(os.path.dirname(__file__), "..", "GlabbyBee", "Resources", "Audio")
 os.makedirs(OUT, exist_ok=True)
 rng = np.random.default_rng(5)
 def t(d): return np.arange(int(SR * d)) / SR

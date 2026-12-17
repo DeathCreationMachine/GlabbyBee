@@ -1,6 +1,6 @@
 import XCTest
 
-final class NeonSkywayUITests: XCTestCase {
+final class GlabbyBeeUITests: XCTestCase {
     @MainActor
     private func launch(_ scenario: String?, language: String) -> XCUIApplication {
         let app = XCUIApplication()

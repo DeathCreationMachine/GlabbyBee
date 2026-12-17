@@ -22,3 +22,5 @@ Package.resolved
 # CI artifacts
 ci-artifacts/
 screenshots-out/
+__pycache__/
+*.pyc

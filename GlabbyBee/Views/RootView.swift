@@ -1,7 +1,7 @@
 import SpriteKit
 import SwiftUI
 
-enum Neon { // honey & blossom palette (kept the old name to avoid churn)
+enum Bee { // honey & blossom palette
     static let pink = Color(red: 0.95, green: 0.38, blue: 0.55)
     static let cyan = Color(red: 1, green: 0.78, blue: 0.25)
     static let gold = Color(red: 1, green: 0.8, blue: 0.2)
@@ -55,10 +55,10 @@ struct RootView: View {
     }
 }
 
-struct NeonButton: View {
+struct BeeButton: View {
     let title: LocalizedStringKey
     var icon: String? = nil
-    var colors: [Color] = [Neon.pink, Neon.violet]
+    var colors: [Color] = [Bee.pink, Bee.violet]
     var big = false
     let action: () -> Void
     var body: some View {
@@ -67,7 +67,7 @@ struct NeonButton: View {
                 if let icon { Image(systemName: icon) }
                 Text(title)
             }
-            .font(Neon.font(big ? 26 : 17))
+            .font(Bee.font(big ? 26 : 17))
             .foregroundStyle(.white)
             .padding(.horizontal, big ? 44 : 20).padding(.vertical, big ? 16 : 11)
             .background(LinearGradient(colors: colors, startPoint: .leading, endPoint: .trailing), in: Capsule())
@@ -92,14 +92,14 @@ struct MenuOverlay: View {
             Text("menu.tagline").font(.system(size: 16, weight: .semibold, design: .rounded))
                 .foregroundStyle(.white.opacity(0.9)).multilineTextAlignment(.center).padding(.horizontal, 30)
             HStack(spacing: 12) {
-                StatChip(icon: "trophy.fill", label: "menu.best", value: session.best, color: Neon.gold)
-                StatChip(icon: "drop.fill", label: "menu.cells", value: session.garage.cells, color: Neon.cyan)
+                StatChip(icon: "trophy.fill", label: "menu.best", value: session.best, color: Bee.gold)
+                StatChip(icon: "drop.fill", label: "menu.cells", value: session.garage.cells, color: Bee.cyan)
             }
             Spacer()
-            NeonButton(title: "menu.play", icon: "play.fill", big: true) { session.start() }
+            BeeButton(title: "menu.play", icon: "play.fill", big: true) { session.start() }
                 .accessibilityIdentifier("playButton")
             HStack(spacing: 12) {
-                NeonButton(title: "menu.garage", icon: "hexagon.fill", colors: [Neon.cyan.opacity(0.8), Neon.violet]) { session.showGarage = true }
+                BeeButton(title: "menu.garage", icon: "hexagon.fill", colors: [Bee.cyan.opacity(0.8), Bee.violet]) { session.showGarage = true }
                     .accessibilityIdentifier("garageButton")
                 ToggleIcon(on: $session.soundOn, onIcon: "speaker.wave.2.fill", offIcon: "speaker.slash.fill", label: "settings.sound")
                 ToggleIcon(on: $session.musicOn, onIcon: "music.note", offIcon: "music.note.list", label: "settings.music")
@@ -139,10 +139,10 @@ struct ToggleIcon: View {
         Button { on.toggle() } label: {
             Image(systemName: on ? onIcon : offIcon)
                 .font(.system(size: 17, weight: .bold))
-                .foregroundStyle(on ? Neon.cyan : .white.opacity(0.4))
+                .foregroundStyle(on ? Bee.cyan : .white.opacity(0.4))
                 .frame(width: 44, height: 44)
                 .background(.black.opacity(0.45), in: Circle())
-                .overlay(Circle().stroke(Neon.cyan.opacity(on ? 0.7 : 0.2), lineWidth: 1))
+                .overlay(Circle().stroke(Bee.cyan.opacity(on ? 0.7 : 0.2), lineWidth: 1))
         }
         .accessibilityLabel(Text(label))
     }
@@ -154,14 +154,14 @@ struct HUDView: View {
         VStack(spacing: 6) {
             Spacer().frame(height: 64)
             Text("\(session.score)")
-                .font(Neon.font(64)).foregroundStyle(.white)
-                .shadow(color: Neon.pink, radius: 8).shadow(color: .black, radius: 2)
+                .font(Bee.font(64)).foregroundStyle(.white)
+                .shadow(color: Bee.pink, radius: 8).shadow(color: .black, radius: 2)
                 .contentTransition(.numericText())
                 .animation(.snappy, value: session.score)
                 .accessibilityIdentifier("hudScore")
             HStack(spacing: 10) {
-                Label("\(session.cellsRun)", systemImage: "drop.fill").foregroundStyle(Neon.cyan)
-                if session.shieldOn { Image(systemName: "circle.circle").foregroundStyle(Neon.violet) }
+                Label("\(session.cellsRun)", systemImage: "drop.fill").foregroundStyle(Bee.cyan)
+                if session.shieldOn { Image(systemName: "circle.circle").foregroundStyle(Bee.violet) }
                 if session.boostLeft > 0 {
                     Capsule().fill(.white.opacity(0.2)).frame(width: 70, height: 8)
                         .overlay(alignment: .leading) { Capsule().fill(Color.orange).frame(width: 70 * session.boostLeft, height: 8) }
@@ -172,8 +172,8 @@ struct HUDView: View {
             .background(.black.opacity(0.35), in: Capsule())
             Spacer()
             if session.phase == .ready {
-                Text("hud.tap").font(Neon.font(22)).foregroundStyle(.white)
-                    .shadow(color: Neon.cyan, radius: 8)
+                Text("hud.tap").font(Bee.font(22)).foregroundStyle(.white)
+                    .shadow(color: Bee.cyan, radius: 8)
                     .padding(.bottom, 150)
             }
         }
@@ -189,24 +189,24 @@ struct GameOverView: View {
         ZStack {
             Color.black.opacity(0.45).ignoresSafeArea()
             VStack(spacing: 14) {
-                Text("over.title").font(Neon.font(40))
-                    .foregroundStyle(LinearGradient(colors: [Neon.gold, Neon.pink], startPoint: .top, endPoint: .bottom))
-                    .shadow(color: Neon.pink, radius: 12)
+                Text("over.title").font(Bee.font(40))
+                    .foregroundStyle(LinearGradient(colors: [Bee.gold, Bee.pink], startPoint: .top, endPoint: .bottom))
+                    .shadow(color: Bee.pink, radius: 12)
                 VStack(spacing: 2) {
-                    Text("\(shown)").font(Neon.font(76)).foregroundStyle(.white)
-                        .contentTransition(.numericText()).shadow(color: Neon.cyan, radius: 10)
+                    Text("\(shown)").font(Bee.font(76)).foregroundStyle(.white)
+                        .contentTransition(.numericText()).shadow(color: Bee.cyan, radius: 10)
                     if session.newBest {
-                        Text("over.newbest").font(Neon.font(15)).foregroundStyle(.black)
-                            .padding(.horizontal, 12).padding(.vertical, 4).background(Neon.gold, in: Capsule())
+                        Text("over.newbest").font(Bee.font(15)).foregroundStyle(.black)
+                            .padding(.horizontal, 12).padding(.vertical, 4).background(Bee.gold, in: Capsule())
                     }
                     Text(LocalizedStringKey(Difficulty.rankKey(score: session.score)))
-                        .font(.system(size: 15, weight: .heavy, design: .rounded)).foregroundStyle(Neon.cyan)
+                        .font(.system(size: 15, weight: .heavy, design: .rounded)).foregroundStyle(Bee.cyan)
                         .padding(.top, 6)
                 }
                 HStack(spacing: 10) {
-                    OverStat(icon: "trophy.fill", label: "over.best", value: "\(session.best)", color: Neon.gold)
-                    OverStat(icon: "drop.fill", label: "over.cells", value: "+\(session.cellsRun)", color: Neon.cyan)
-                    OverStat(icon: "sparkles", label: "over.perfects", value: "\(session.perfects)", color: Neon.pink)
+                    OverStat(icon: "trophy.fill", label: "over.best", value: "\(session.best)", color: Bee.gold)
+                    OverStat(icon: "drop.fill", label: "over.cells", value: "+\(session.cellsRun)", color: Bee.cyan)
+                    OverStat(icon: "sparkles", label: "over.perfects", value: "\(session.perfects)", color: Bee.pink)
                 }
                 if !session.continuedThisRun, session.score > 0 {
                     Button { session.buyContinue() } label: {
@@ -217,9 +217,9 @@ struct GameOverView: View {
                                 .padding(.horizontal, 8).padding(.vertical, 2)
                                 .background(.white.opacity(0.25), in: Capsule())
                         }
-                        .font(Neon.font(17)).foregroundStyle(.black.opacity(0.85))
+                        .font(Bee.font(17)).foregroundStyle(.black.opacity(0.85))
                         .padding(.horizontal, 18).padding(.vertical, 11)
-                        .background(LinearGradient(colors: [Neon.gold, Neon.cyan], startPoint: .leading, endPoint: .trailing), in: Capsule())
+                        .background(LinearGradient(colors: [Bee.gold, Bee.cyan], startPoint: .leading, endPoint: .trailing), in: Capsule())
                         .overlay(Capsule().stroke(.white.opacity(0.8), lineWidth: 2))
                     }
                     .buttonStyle(.plain).disabled(session.shop.busy)
@@ -227,17 +227,17 @@ struct GameOverView: View {
                     Text("over.continueHint").font(.system(size: 12, weight: .medium, design: .rounded))
                         .foregroundStyle(.white.opacity(0.7)).multilineTextAlignment(.center)
                 }
-                NeonButton(title: "over.retry", icon: "arrow.clockwise", big: true) { session.start() }
+                BeeButton(title: "over.retry", icon: "arrow.clockwise", big: true) { session.start() }
                     .accessibilityIdentifier("retryButton").padding(.top, 2)
                 HStack(spacing: 12) {
-                    NeonButton(title: "menu.garage", icon: "hexagon.fill", colors: [Neon.cyan.opacity(0.8), Neon.violet]) { session.showGarage = true }
-                    NeonButton(title: "over.menu", icon: "house.fill", colors: [Color.gray.opacity(0.7), Color.black.opacity(0.7)]) { session.goToMenu() }
+                    BeeButton(title: "menu.garage", icon: "hexagon.fill", colors: [Bee.cyan.opacity(0.8), Bee.violet]) { session.showGarage = true }
+                    BeeButton(title: "over.menu", icon: "house.fill", colors: [Color.gray.opacity(0.7), Color.black.opacity(0.7)]) { session.goToMenu() }
                 }
             }
             .padding(24)
             .background(RoundedRectangle(cornerRadius: 28).fill(Color(red: 0.2, green: 0.11, blue: 0.06).opacity(0.92)))
-            .overlay(RoundedRectangle(cornerRadius: 28).stroke(LinearGradient(colors: [Neon.pink, Neon.cyan], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 3))
-            .shadow(color: Neon.pink.opacity(0.5), radius: 24)
+            .overlay(RoundedRectangle(cornerRadius: 28).stroke(LinearGradient(colors: [Bee.pink, Bee.cyan], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 3))
+            .shadow(color: Bee.pink.opacity(0.5), radius: 24)
             .padding(.horizontal, 22)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("gameOverCard")
@@ -259,7 +259,7 @@ struct OverStat: View {
     var body: some View {
         VStack(spacing: 4) {
             Image(systemName: icon).foregroundStyle(color)
-            Text(value).font(Neon.font(20)).foregroundStyle(.white)
+            Text(value).font(Bee.font(20)).foregroundStyle(.white)
             Text(label).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.7))
         }
         .frame(maxWidth: .infinity).padding(.vertical, 10)
@@ -275,9 +275,9 @@ struct GarageView: View {
     var body: some View {
         VStack(spacing: 16) {
             HStack {
-                Text("garage.title").font(Neon.font(30)).foregroundStyle(.white)
+                Text("garage.title").font(Bee.font(30)).foregroundStyle(.white)
                 Spacer()
-                StatChip(icon: "drop.fill", label: "menu.cells", value: session.garage.cells, color: Neon.cyan)
+                StatChip(icon: "drop.fill", label: "menu.cells", value: session.garage.cells, color: Bee.cyan)
             }
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 14) {
@@ -293,7 +293,7 @@ struct GarageView: View {
             .accessibilityIdentifier("restoreButton")
             Text("garage.hint").font(.system(size: 13, weight: .medium, design: .rounded))
                 .foregroundStyle(.white.opacity(0.7)).multilineTextAlignment(.center)
-            NeonButton(title: "garage.done", colors: [Neon.cyan.opacity(0.8), Neon.violet]) { dismiss() }
+            BeeButton(title: "garage.done", colors: [Bee.cyan.opacity(0.8), Bee.violet]) { dismiss() }
         }
         .padding(20)
         .background(LinearGradient(colors: [Color(red: 0.32, green: 0.18, blue: 0.08), Color(red: 0.12, green: 0.06, blue: 0.03)], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
@@ -309,16 +309,16 @@ struct GarageView: View {
                     .padding(.top, 10).opacity(owned ? 1 : 0.55)
                 Text(LocalizedStringKey(skin.nameKey)).font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
                 Group {
-                    if selected { Label("garage.equipped", systemImage: "checkmark.circle.fill").foregroundStyle(Neon.cyan) }
+                    if selected { Label("garage.equipped", systemImage: "checkmark.circle.fill").foregroundStyle(Bee.cyan) }
                     else if owned { Text("garage.equip").foregroundStyle(.white.opacity(0.8)) }
-                    else { Label("\(skin.cost)", systemImage: session.garage.cells >= skin.cost ? "drop.fill" : "lock.fill").foregroundStyle(Neon.gold) }
+                    else { Label("\(skin.cost)", systemImage: session.garage.cells >= skin.cost ? "drop.fill" : "lock.fill").foregroundStyle(Bee.gold) }
                 }
                 .font(.system(size: 14, weight: .heavy, design: .rounded))
                 .padding(.bottom, 10)
             }
             .frame(maxWidth: .infinity)
             .background(RoundedRectangle(cornerRadius: 18).fill(.white.opacity(selected ? 0.14 : 0.06)))
-            .overlay(RoundedRectangle(cornerRadius: 18).stroke(selected ? Neon.cyan : .white.opacity(0.15), lineWidth: selected ? 2.5 : 1))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(selected ? Bee.cyan : .white.opacity(0.15), lineWidth: selected ? 2.5 : 1))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("skin_\(skin.id)")
@@ -331,7 +331,7 @@ struct NoAdsButton: View {
     var body: some View {
         if session.shop.noAds {
             Label("store.owned", systemImage: "checkmark.seal.fill")
-                .font(.system(size: 14, weight: .heavy, design: .rounded)).foregroundStyle(Neon.gold)
+                .font(.system(size: 14, weight: .heavy, design: .rounded)).foregroundStyle(Bee.gold)
                 .padding(.horizontal, 14).padding(.vertical, 7)
                 .background(.black.opacity(0.45), in: Capsule())
         } else {
@@ -339,18 +339,18 @@ struct NoAdsButton: View {
                 HStack(spacing: 8) {
                     Image(systemName: "nosign")
                     VStack(alignment: .leading, spacing: 0) {
-                        Text("store.noAds").font(Neon.font(16))
+                        Text("store.noAds").font(Bee.font(16))
                         Text("store.noAdsSub").font(.system(size: 11, weight: .semibold, design: .rounded)).opacity(0.85)
                     }
                     Text(session.shop.removeAds?.displayPrice ?? "$2.99")
-                        .font(Neon.font(15)).padding(.horizontal, 9).padding(.vertical, 3)
+                        .font(Bee.font(15)).padding(.horizontal, 9).padding(.vertical, 3)
                         .background(.white.opacity(0.25), in: Capsule())
                 }
                 .foregroundStyle(.white)
                 .padding(.horizontal, 16).padding(.vertical, 9)
-                .background(LinearGradient(colors: [Color(red: 0.55, green: 0.3, blue: 0.95), Neon.pink], startPoint: .leading, endPoint: .trailing), in: Capsule())
+                .background(LinearGradient(colors: [Color(red: 0.55, green: 0.3, blue: 0.95), Bee.pink], startPoint: .leading, endPoint: .trailing), in: Capsule())
                 .overlay(Capsule().stroke(.white.opacity(0.75), lineWidth: 2))
-                .shadow(color: Neon.pink.opacity(0.6), radius: 8)
+                .shadow(color: Bee.pink.opacity(0.6), radius: 8)
             }
             .buttonStyle(.plain).disabled(session.shop.busy)
             .accessibilityIdentifier("noAdsButton")

@@ -13,9 +13,9 @@ k = next(k for k in range(1, 300) if np.where(m[T + k])[0].min() <= L + k - 6 an
          and np.where(m[B - k])[0].max() >= R - k + 6) + 4
 c = src.crop((L + k, T + k, R - k, B - k)); s = min(c.size)
 c = c.crop(((c.size[0] - s) // 2, (c.size[1] - s) // 2, (c.size[0] - s) // 2 + s, (c.size[1] - s) // 2 + s))
-c.resize((1024, 1024), Image.LANCZOS).convert("RGB").save(os.path.join(ROOT, "NeonSkyway/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"))
+c.resize((1024, 1024), Image.LANCZOS).convert("RGB").save(os.path.join(ROOT, "GlabbyBee/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"))
 lg = Image.open(os.path.join(ROOT, "art-src/khalid_logo.png")).convert("RGBA")
 lg = lg.crop(lg.split()[-1].point(lambda v: 255 if v > 8 else 0).getbbox())
 lg.thumbnail((720, 720), Image.LANCZOS)
-lg.save(os.path.join(ROOT, "NeonSkyway/Resources/Art/logo.png"), optimize=True)
+lg.save(os.path.join(ROOT, "GlabbyBee/Resources/Art/logo.png"), optimize=True)
 print("icon+logo ok", lg.size)

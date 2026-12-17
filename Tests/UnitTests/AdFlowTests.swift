@@ -1,6 +1,6 @@
 import XCTest
 import UIKit
-@testable import NeonSkyway
+@testable import GlabbyBee
 
 /// Simulated ad failures: the game must always be restored, and never stay blocked.
 @MainActor
