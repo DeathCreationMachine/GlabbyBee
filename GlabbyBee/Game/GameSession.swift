@@ -14,9 +14,9 @@ final class GameSession {
     var boostLeft: Double = 0
     var newBest = false
     var best: Int
-    var garage: Garage
+    var hive: Hive
     var selectedSkin: String
-    var showGarage = false
+    var showHive = false
     /// Paid continue: used once per run; `diffBase` makes the world restart easy while the score is kept.
     var continuedThisRun = false
     @ObservationIgnored var diffBase = 0
@@ -29,7 +29,7 @@ final class GameSession {
 
     @ObservationIgnored weak var scene: GameScene?
     @ObservationIgnored let scenario: String?
-    @ObservationIgnored var autopilot = false
+    @ObservationIgnored var autoFly = false
     @ObservationIgnored var godMode = false
     @ObservationIgnored var startProgress: Double = 0
     @ObservationIgnored var startShield = false
@@ -42,7 +42,7 @@ final class GameSession {
         scenario = UserDefaults.standard.string(forKey: "ui-scenario")
         persist = scenario == nil
         best = store.integer(forKey: "best")
-        garage = Garage(cells: store.integer(forKey: "cells"), owned: Set(store.stringArray(forKey: "owned") ?? []))
+        hive = Hive(cells: store.integer(forKey: "cells"), owned: Set(store.stringArray(forKey: "owned") ?? []))
         selectedSkin = store.string(forKey: "skin") ?? "aurora"
         soundOn = store.object(forKey: "sound") as? Bool ?? true
         musicOn = store.object(forKey: "music") as? Bool ?? true
@@ -55,20 +55,20 @@ final class GameSession {
 
     private func configure(_ s: String) {
         best = 42
-        garage = Garage(cells: 135, owned: ["ember"])
+        hive = Hive(cells: 135, owned: ["ember"])
         musicOn = false
         switch s {
         case "play":
-            autopilot = true; godMode = true; startProgress = 30; startShield = true; startScore = 18
+            autoFly = true; godMode = true; startProgress = 30; startShield = true; startScore = 18
             selectedSkin = "ember"
         case "boost":
-            autopilot = true; godMode = true; startProgress = 22; startScore = 31
+            autoFly = true; godMode = true; startProgress = 22; startScore = 31
             selectedSkin = "mint"
         case "over":
-            autopilot = true; startProgress = 26; startScore = 46; crashAfter = 3.2
+            autoFly = true; startProgress = 26; startScore = 46; crashAfter = 3.2
             selectedSkin = "royal"
-        case "garage":
-            garage = Garage(cells: 265, owned: ["ember", "mint", "devil"]); selectedSkin = "devil"
+        case "hive":
+            hive = Hive(cells: 265, owned: ["ember", "mint", "devil"]); selectedSkin = "devil"
         default: break
         }
     }
@@ -82,7 +82,7 @@ final class GameSession {
         switch scenario {
         case "play", "over": start()
         case "boost": start(); scene?.activateBoost(seconds: 999)
-        case "garage": showGarage = true
+        case "hive": showHive = true
         default: break
         }
     }
@@ -91,7 +91,7 @@ final class GameSession {
         score = startScore; cellsRun = 0; perfects = 0; newBest = false; boostLeft = 0
         continuedThisRun = false; diffBase = 0; cellsBanked = 0
         shieldOn = startShield
-        phase = autopilot ? .playing : .ready
+        phase = autoFly ? .playing : .ready
         scene?.resetRun()
         SoundFX.shared.play("tap", volume: 0.6)
     }
@@ -99,7 +99,7 @@ final class GameSession {
     func crashed() { phase = .dying }
 
     func finishRun() {
-        garage.cells += cellsRun - cellsBanked
+        hive.cells += cellsRun - cellsBanked
         cellsBanked = cellsRun
         if score > best {
             best = score; newBest = true
@@ -136,7 +136,7 @@ final class GameSession {
         }
     }
 
-    func owns(_ skin: Skin) -> Bool { shop.noAds || garage.owns(skin) }
+    func owns(_ skin: Skin) -> Bool { shop.noAds || hive.owns(skin) }
 
     /// Called after any ad attempt (completed, skipped, failed, no fill, timeout): make sure the UI is usable.
     func adFinished() {
@@ -148,7 +148,7 @@ final class GameSession {
     func select(_ skin: Skin) {
         if owns(skin) {
             selectedSkin = skin.id
-        } else if garage.buy(skin) {
+        } else if hive.buy(skin) {
             selectedSkin = skin.id
             SoundFX.shared.play("newbest"); Haptics.success()
         } else {
@@ -162,8 +162,8 @@ final class GameSession {
     private func save() {
         guard persist else { return }
         store.set(best, forKey: "best")
-        store.set(garage.cells, forKey: "cells")
-        store.set(Array(garage.owned), forKey: "owned")
+        store.set(hive.cells, forKey: "cells")
+        store.set(Array(hive.owned), forKey: "owned")
         store.set(selectedSkin, forKey: "skin")
         store.set(soundOn, forKey: "sound")
         store.set(musicOn, forKey: "music")

@@ -1,6 +1,6 @@
 import Foundation
 
-/// A car paint job. `cost` is in energy cells collected while flying (no real money).
+/// A bee paint job. `cost` is in energy cells collected while flying (no real money).
 struct Skin: Identifiable, Hashable, Sendable {
     let id: String
     let cost: Int
@@ -14,7 +14,7 @@ struct Skin: Identifiable, Hashable, Sendable {
 }
 
 /// Cells wallet and owned skins. Pure value type so it is easy to test.
-struct Garage: Equatable, Sendable {
+struct Hive: Equatable, Sendable {
     var cells: Int
     var owned: Set<String>
 
@@ -34,12 +34,12 @@ enum Difficulty {
     static func gap(score: Int) -> Double { max(104 - Double(score) * 0.7, 80) }
     static func spacing(score: Int) -> Double { max(120 - Double(score) * 0.5, 100) }
     static func moving(score: Int) -> Bool { score >= 15 }
-    /// 0 = dusk, 1 = deep night. One full dusk→night→dawn cycle every 70 pylons of distance.
+    /// 0 = dusk, 1 = deep night. One full dusk→night→dawn cycle every 70 stalks of distance.
     static func night(progress: Double) -> Double { (1 - cos(2 * .pi * progress / 70)) / 2 }
     static func rankKey(score: Int) -> String {
         switch score {
         case ..<10: "rank.rookie"
-        case ..<25: "rank.pilot"
+        case ..<25: "rank.worker"
         case ..<50: "rank.ace"
         default: "rank.legend"
         }

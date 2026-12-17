@@ -33,7 +33,7 @@ final class GlabbyBeeUITests: XCTestCase {
                 ("play", "hudScore", 7, "02_gameplay"),
                 ("boost", "hudScore", 5, "03_boost"),
                 ("over", "gameOverCard", 3, "04_game_over"),
-                ("garage", "garageGrid", 2, "05_garage"),
+                ("hive", "hiveGrid", 2, "05_hive"),
             ]
             for (scenario, key, wait, name) in shots {
                 let app = launch(scenario, language: language)
@@ -53,7 +53,7 @@ final class GlabbyBeeUITests: XCTestCase {
         play.tap()
         XCTAssertTrue(element(app, "hudScore").waitForExistence(timeout: 10))
         for _ in 0..<6 { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
-        // Without more taps the pod eventually hits the floor or a pylon and the game-over card appears.
+        // Without more taps the bee eventually hits the floor or a stalk and the game-over card appears.
         XCTAssertTrue(element(app, "gameOverCard").waitForExistence(timeout: 25))
         // The paid Continue offer only appears when the run scored at least 1 point (checked in the "over" screenshot).
     }

@@ -17,8 +17,8 @@ final class RulesTests: XCTestCase {
         XCTAssertEqual(Difficulty.night(progress: 70), 0, accuracy: 0.001)
     }
 
-    func testGarageBuying() {
-        var g = Garage(cells: 50, owned: [])
+    func testHiveBuying() {
+        var g = Hive(cells: 50, owned: [])
         let ember = Skin.all.first { $0.id == "ember" }!
         let mint = Skin.all.first { $0.id == "mint" }!
         XCTAssertTrue(g.owns(Skin.all[0]))

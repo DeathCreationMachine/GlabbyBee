@@ -9,8 +9,8 @@ enum Bee { // honey & blossom palette
     static func font(_ size: CGFloat) -> Font { .system(size: size, weight: .black, design: .rounded) }
 }
 
-func carImage(_ id: String) -> Image {
-    Image(uiImage: UIImage(named: "car_\(id)") ?? UIImage()).interpolation(.none).resizable()
+func beeImage(_ id: String) -> Image {
+    Image(uiImage: UIImage(named: "bee_card_\(id)") ?? UIImage()).interpolation(.none).resizable()
 }
 
 struct RootView: View {
@@ -43,7 +43,7 @@ struct RootView: View {
                 Ads.shared.removeLeftoverAdViews()   // a black Unity ad view left behind after the ad ended
             }
         }
-        .sheet(isPresented: $session.showGarage) { GarageView(session: session) }
+        .sheet(isPresented: $session.showHive) { HiveView(session: session) }
     }
 
     @ViewBuilder private var overlay: some View {
@@ -93,14 +93,14 @@ struct MenuOverlay: View {
                 .foregroundStyle(.white.opacity(0.9)).multilineTextAlignment(.center).padding(.horizontal, 30)
             HStack(spacing: 12) {
                 StatChip(icon: "trophy.fill", label: "menu.best", value: session.best, color: Bee.gold)
-                StatChip(icon: "drop.fill", label: "menu.cells", value: session.garage.cells, color: Bee.cyan)
+                StatChip(icon: "drop.fill", label: "menu.cells", value: session.hive.cells, color: Bee.cyan)
             }
             Spacer()
             BeeButton(title: "menu.play", icon: "play.fill", big: true) { session.start() }
                 .accessibilityIdentifier("playButton")
             HStack(spacing: 12) {
-                BeeButton(title: "menu.garage", icon: "hexagon.fill", colors: [Bee.cyan.opacity(0.8), Bee.violet]) { session.showGarage = true }
-                    .accessibilityIdentifier("garageButton")
+                BeeButton(title: "menu.hive", icon: "hexagon.fill", colors: [Bee.cyan.opacity(0.8), Bee.violet]) { session.showHive = true }
+                    .accessibilityIdentifier("hiveButton")
                 ToggleIcon(on: $session.soundOn, onIcon: "speaker.wave.2.fill", offIcon: "speaker.slash.fill", label: "settings.sound")
                 ToggleIcon(on: $session.musicOn, onIcon: "music.note", offIcon: "music.note.list", label: "settings.music")
                 ToggleIcon(on: $session.hapticsOn, onIcon: "iphone.radiowaves.left.and.right", offIcon: "iphone.slash", label: "settings.haptics")
@@ -230,7 +230,7 @@ struct GameOverView: View {
                 BeeButton(title: "over.retry", icon: "arrow.clockwise", big: true) { session.start() }
                     .accessibilityIdentifier("retryButton").padding(.top, 2)
                 HStack(spacing: 12) {
-                    BeeButton(title: "menu.garage", icon: "hexagon.fill", colors: [Bee.cyan.opacity(0.8), Bee.violet]) { session.showGarage = true }
+                    BeeButton(title: "menu.hive", icon: "hexagon.fill", colors: [Bee.cyan.opacity(0.8), Bee.violet]) { session.showHive = true }
                     BeeButton(title: "over.menu", icon: "house.fill", colors: [Color.gray.opacity(0.7), Color.black.opacity(0.7)]) { session.goToMenu() }
                 }
             }
@@ -267,7 +267,7 @@ struct OverStat: View {
     }
 }
 
-struct GarageView: View {
+struct HiveView: View {
     let session: GameSession
     @Environment(\.dismiss) private var dismiss
     private let columns = [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)]
@@ -275,15 +275,15 @@ struct GarageView: View {
     var body: some View {
         VStack(spacing: 16) {
             HStack {
-                Text("garage.title").font(Bee.font(30)).foregroundStyle(.white)
+                Text("hive.title").font(Bee.font(30)).foregroundStyle(.white)
                 Spacer()
-                StatChip(icon: "drop.fill", label: "menu.cells", value: session.garage.cells, color: Bee.cyan)
+                StatChip(icon: "drop.fill", label: "menu.cells", value: session.hive.cells, color: Bee.cyan)
             }
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 14) {
                     ForEach(Skin.all) { skin in card(skin) }
                 }
-                .accessibilityIdentifier("garageGrid")
+                .accessibilityIdentifier("hiveGrid")
             }
             NoAdsButton(session: session)
             Button { Task { await session.shop.restore() } } label: {
@@ -291,9 +291,9 @@ struct GarageView: View {
                     .font(.system(size: 14, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.85))
             }
             .accessibilityIdentifier("restoreButton")
-            Text("garage.hint").font(.system(size: 13, weight: .medium, design: .rounded))
+            Text("hive.hint").font(.system(size: 13, weight: .medium, design: .rounded))
                 .foregroundStyle(.white.opacity(0.7)).multilineTextAlignment(.center)
-            BeeButton(title: "garage.done", colors: [Bee.cyan.opacity(0.8), Bee.violet]) { dismiss() }
+            BeeButton(title: "hive.done", colors: [Bee.cyan.opacity(0.8), Bee.violet]) { dismiss() }
         }
         .padding(20)
         .background(LinearGradient(colors: [Color(red: 0.32, green: 0.18, blue: 0.08), Color(red: 0.12, green: 0.06, blue: 0.03)], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
@@ -305,13 +305,13 @@ struct GarageView: View {
         let selected = session.selectedSkin == skin.id
         return Button { session.select(skin) } label: {
             VStack(spacing: 8) {
-                carImage(skin.id).aspectRatio(40 / 36, contentMode: .fit).frame(height: 60)
+                beeImage(skin.id).aspectRatio(40 / 36, contentMode: .fit).frame(height: 60)
                     .padding(.top, 10).opacity(owned ? 1 : 0.55)
                 Text(LocalizedStringKey(skin.nameKey)).font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
                 Group {
-                    if selected { Label("garage.equipped", systemImage: "checkmark.circle.fill").foregroundStyle(Bee.cyan) }
-                    else if owned { Text("garage.equip").foregroundStyle(.white.opacity(0.8)) }
-                    else { Label("\(skin.cost)", systemImage: session.garage.cells >= skin.cost ? "drop.fill" : "lock.fill").foregroundStyle(Bee.gold) }
+                    if selected { Label("hive.equipped", systemImage: "checkmark.circle.fill").foregroundStyle(Bee.cyan) }
+                    else if owned { Text("hive.equip").foregroundStyle(.white.opacity(0.8)) }
+                    else { Label("\(skin.cost)", systemImage: session.hive.cells >= skin.cost ? "drop.fill" : "lock.fill").foregroundStyle(Bee.gold) }
                 }
                 .font(.system(size: 14, weight: .heavy, design: .rounded))
                 .padding(.bottom, 10)
